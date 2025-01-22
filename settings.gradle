@@ -1,0 +1,3 @@
+include ':app', ':libusbcamera'
+include ':lib-component'
+include ':lib-switch-external-video'

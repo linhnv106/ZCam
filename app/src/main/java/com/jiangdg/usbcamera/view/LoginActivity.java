@@ -1,0 +1,422 @@
+package com.jiangdg.usbcamera.view;
+
+import android.app.ProgressDialog;
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.util.Log;
+import android.view.View;
+import android.widget.CompoundButton;
+import android.widget.EditText;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.AppCompatCheckBox;
+import androidx.core.app.ActivityCompat;
+
+import com.google.android.gms.tasks.OnCompleteListener;
+import com.google.android.gms.tasks.OnFailureListener;
+import com.google.android.gms.tasks.OnSuccessListener;
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.EventListener;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FirebaseFirestoreException;
+import com.google.firebase.installations.FirebaseInstallations;
+import com.jiangdg.usbcamera.data.body.LoginRequest;
+import com.jiangdg.usbcamera.data.entity.LoginEntity;
+import com.jiangdg.usbcamera.data.local.UserPreference;
+import com.jiangdg.usbcamera.data.network.RetrofitClient;
+import com.jiangdg.usbcamera.utils.Alert;
+import com.mkapp.zcam.R;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+
+import butterknife.BindView;
+import butterknife.ButterKnife;
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
+
+public class LoginActivity extends AppCompatActivity {
+    private static final String TAG = "LoginActivity";
+
+    @BindView(R.id.et_username)
+    public EditText mUserName;
+
+    @BindView(R.id.et_password)
+    public EditText mPassword;
+
+    @BindView(R.id.streamCheckBox)
+    public AppCompatCheckBox streamCheckBox;
+    @BindView(R.id.viewerCheckBox)
+    public AppCompatCheckBox viewerCheckBox;
+    FirebaseFirestore db;
+    int i = 21;
+
+    private String deviceInstallId = "";
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        db = FirebaseFirestore.getInstance();
+        setContentView(R.layout.activity_login);
+        ButterKnife.bind(this);
+//        String userName = UserPreference.getUserName(this);
+//        if (!TextUtils.isEmpty(userName)) {
+//            Intent i = new Intent(LoginActivity.this, USBCameraActivity.class);
+//            startActivity(i);
+//            LoginActivity.this.finish();
+//        } else {
+//            ActivityCompat.requestPermissions(this,
+//                    SplashActivity.REQUIRED_PERMISSION_LIST,
+//                    1);
+//        }
+
+
+
+
+        FirebaseInstallations.getInstance().getId()
+                .addOnCompleteListener(new OnCompleteListener<String>() {
+                    @Override
+                    public void onComplete(@NonNull Task<String> task) {
+                        if (task.isSuccessful()) {
+                            Log.d("Installations", "Installation ID: " + task.getResult());
+//                            UserPreference.setUserDeviceId(LoginActivity.this, task.getResult());
+                            deviceInstallId = task.getResult();
+                        } else {
+                            Log.e("Installations", "Unable to get Installation ID");
+                        }
+                    }
+                });
+
+        mUserName.setText("");
+
+        streamCheckBox.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                if (isChecked){
+                    viewerCheckBox.setChecked(false);
+                }
+            }
+        });
+
+        viewerCheckBox.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                if (isChecked){
+                    streamCheckBox.setChecked(false);
+                }
+            }
+        });
+        String userName = UserPreference.getUserName(this);
+        String mode = UserPreference.getUserMode(this);
+        String token = UserPreference.getUserToken(this);
+
+
+        if (userName!= null && !mode.isEmpty() && !token.isEmpty()) {
+            mUserName.setText(userName);
+            if (mode!= null) {
+                if (mode.equalsIgnoreCase("stream")) {
+                    streamCheckBox.setChecked(true);
+                } else  if (mode.equalsIgnoreCase("view")) {
+                    viewerCheckBox.setChecked(true);
+                }
+//                loginSuccess(savedUserName);
+
+                if (streamCheckBox.isChecked()) {
+                    UserPreference.setUserMode(this, "stream");
+
+                    Intent i = new Intent(LoginActivity.this, StreamActivity.class);
+                    i.putExtra("account",userName);
+
+                    startActivity(i);
+                    LoginActivity.this.finish();
+                } else  if (viewerCheckBox.isChecked()) {
+                    UserPreference.setUserMode(this, "view");
+
+                    Intent i = new Intent(LoginActivity.this, USBCameraActivity.class);
+                    i.putExtra("account",userName);
+                    startActivity(i);
+                    LoginActivity.this.finish();
+                } else {
+                    Alert.showAlert(LoginActivity.this, "Đăng nhập không thành công");
+                }
+            }
+        }
+
+
+    }
+
+    public void login(View view) {
+
+        Boolean test = false;
+        if (test){
+            for (int j = 1; j <= 40; ++j) {
+
+                addAccount(j);
+            }
+//            i = i + 1;
+            return;
+        }
+
+
+        UserPreference.setUserMode(this, "");
+        UserPreference.setUserName(this, "");
+
+        String userName = mUserName.getText().toString();
+        String password = mPassword.getText().toString();
+        if (userName.isEmpty() || password.isEmpty()) {
+            Alert.showAlert(LoginActivity.this, "Đăng nhập không thành công");
+            return;
+        }
+        if (streamCheckBox.isChecked() || viewerCheckBox.isChecked()) {
+
+        } else {
+            Alert.showAlert(LoginActivity.this, "Vui lòng chọn chế độ người dùng.");
+            return;
+        }
+
+        ProgressDialog progressDialog = ProgressDialog.show(this,"Đăng nhập","Vui lòng đợi...");
+        /*
+        db.collection("users")
+                .document(userName)
+                .addSnapshotListener(new EventListener<DocumentSnapshot>() {
+                    @Override
+                    public void onEvent(@Nullable DocumentSnapshot snapshot,
+                                        @Nullable FirebaseFirestoreException e) {
+                        if (e != null) {
+                            Log.w(TAG, "Listen failed.", e);
+                            return;
+                        }
+
+                        if (snapshot != null && snapshot.exists()) {
+                            Log.d(TAG, "Current data: " + snapshot.getData());
+                           String pwd = snapshot.getString("password");
+                           if (pwd!= null && !pwd.isEmpty() && password.equalsIgnoreCase(pwd)) {
+                                loginSuccess(userName);
+                            } else  {
+                               Alert.showAlert(LoginActivity.this, "Đăng nhập không thành công");
+
+                           }
+
+                        } else {
+//                            Log.d(TAG, "Current data: null");
+                            Alert.showAlert(LoginActivity.this, "Tài khoản không tồn tại");
+
+                        }
+                    }
+                });
+
+        ArrayList<String> streammerList = new ArrayList<>();
+        streammerList.add("account1@streamer.com");
+        streammerList.add("account2@streamer.com");
+        streammerList.add("account3@streamer.com");
+        streammerList.add("account4@streamer.com");
+        streammerList.add("account5@streamer.com");
+        streammerList.add("account6@streamer.com");
+        streammerList.add("account7@streamer.com");
+        streammerList.add("account8@streamer.com");
+        streammerList.add("account9@streamer.com");
+        streammerList.add("account10@streamer.com");
+
+
+        ArrayList<String> viewerList = new ArrayList<>();
+        viewerList.add("account1@viewer.com");
+        viewerList.add("account2@viewer.com");
+        viewerList.add("account3@viewer.com");
+        viewerList.add("account4@viewer.com");
+        viewerList.add("account5@viewer.com");
+        viewerList.add("account6@viewer.com");
+        viewerList.add("account7@viewer.com");
+        viewerList.add("account8@viewer.com");
+        viewerList.add("account9@viewer.com");
+        viewerList.add("account10@viewer.com");
+
+*/
+        if (streamCheckBox.isChecked()) {
+            userName = userName + "@streamer.com";
+        } else if (viewerCheckBox.isChecked()){
+            userName = userName + "@viewer.com";
+        }
+
+
+        Call<LoginEntity> call = RetrofitClient.getInstance().getApi()
+                .login(new LoginRequest(userName, password));
+        String finalUserName = userName;
+        call.enqueue(new Callback<LoginEntity>() {
+            @Override
+            public void onResponse(Call<LoginEntity> call, Response<LoginEntity> response) {
+//                UserPreference.setUserName(LoginActivity.this, userName);
+//                Intent i = new Intent(LoginActivity.this, USBCameraActivity.class);
+//                startActivity(i);
+//                LoginActivity.this.finish();
+                progressDialog.hide();
+                LoginEntity entity = response.body();
+                if (entity != null) {
+                    loginSuccess(entity);
+                } else {
+//                                    Alert.showAlert(LoginActivity.this, "Đăng nhập không thành công");
+                offlineLogin(finalUserName,password);
+
+                }
+//                offlineLogin(finalUserName,password);
+            }
+
+            @Override
+            public void onFailure(Call<LoginEntity> call, Throwable t) {
+                progressDialog.hide();
+                offlineLogin(finalUserName,password);
+//                Alert.showAlert(LoginActivity.this, "Đăng nhập không thành công");
+            }
+        });
+
+    }
+    private void offlineLogin(String userName, String password) {
+        String account = userName.replace("@streamer.com","").replace("@viewer.com","");
+        db.collection("users")
+                .document(userName)
+                .addSnapshotListener(new EventListener<DocumentSnapshot>() {
+                    @Override
+                    public void onEvent(@Nullable DocumentSnapshot snapshot,
+                                        @Nullable FirebaseFirestoreException e) {
+                        if (e != null) {
+                            Log.w(TAG, "Listen failed.", e);
+                            return;
+                        }
+
+                        if (snapshot != null && snapshot.exists()) {
+                            Log.d(TAG, "Current data: " + snapshot.getData());
+                            String pwd = snapshot.getString("password");
+                            if (pwd!= null && !pwd.isEmpty() && password.equalsIgnoreCase(pwd)) {
+//                                loginSuccess(userName);
+                                loginSuccessOffline(userName);
+                            } else  {
+                                Alert.showAlert(LoginActivity.this, "Đăng nhập không thành công");
+
+                            }
+
+                        } else {
+//                            Log.d(TAG, "Current data: null");
+                            Alert.showAlert(LoginActivity.this, "Tài khoản không tồn tại");
+
+                        }
+                    }
+                });
+    }
+
+    private  void checkDeviceId(String userName) {
+        db = FirebaseFirestore.getInstance();
+
+        db.collection("users")
+                .document(userName)
+                .addSnapshotListener(new EventListener<DocumentSnapshot>() {
+                    @Override
+                    public void onEvent(@Nullable DocumentSnapshot snapshot,
+                                        @Nullable FirebaseFirestoreException e) {
+                        if (e != null) {
+                            Log.w(TAG, "Listen failed.", e);
+                            return;
+                        }
+
+                        if (snapshot != null && snapshot.exists()) {
+                            Log.d(TAG, "Current data: " + snapshot.getData());
+                            String deviceId = snapshot.getString("deviceId");
+                            String appId = snapshot.getString("appID");
+
+                            if (deviceId == null || deviceId.isEmpty() || (deviceInstallId != null && deviceInstallId.equalsIgnoreCase(deviceId)) ) {
+                                UserPreference.setUserName(LoginActivity.this, userName);
+                                UserPreference.setUserMode(LoginActivity.this, "stream");
+                                UserPreference.setUserDeviceId(LoginActivity.this, deviceInstallId);
+                                if(appId != null) {
+                                    UserPreference.setUserAppId(LoginActivity.this, appId);
+
+                                }
+
+
+                                Intent i = new Intent(LoginActivity.this, StreamActivity.class);
+                                i.putExtra("account",userName);
+                                i.putExtra("appId",appId);
+
+                                startActivity(i);
+                                LoginActivity.this.finish();
+                            } else {
+                                Alert.showAlert(LoginActivity.this, "Tài khoản đã đăng nhập ở thiết bị khác!");
+
+                            }
+
+                        } else {
+                            Log.d(TAG, "Current data: null");
+                            Alert.showAlert(LoginActivity.this, "Không thể kết nối");
+
+                        }
+                    }
+                });
+    }
+    private void loginSuccess(LoginEntity loginEntity) {
+
+        UserPreference.setUserToken(this, loginEntity.token);
+
+        String userName = loginEntity.user.email.replace("@streamer.com","").replace("@viewer.com","");
+
+        if (streamCheckBox.isChecked()) {
+           checkDeviceId(userName);
+        } else  if (viewerCheckBox.isChecked()) {
+            UserPreference.setUserMode(this, "view");
+            UserPreference.setUserName(this, userName);
+
+            Intent i = new Intent(LoginActivity.this, USBCameraActivity.class);
+            i.putExtra("account",userName);
+            startActivity(i);
+            LoginActivity.this.finish();
+        } else {
+            Alert.showAlert(LoginActivity.this, "Đăng nhập không thành công");
+        }
+    }
+    private void loginSuccessOffline(String userName) {
+//        UserPreference.setUserToken(this, loginEntity.token);
+
+//        String userName = loginEntity.user.email.replace("@streamer.com","").replace("@viewer.com","");
+
+        if (streamCheckBox.isChecked()) {
+            checkDeviceId(userName);
+        } else  if (viewerCheckBox.isChecked()) {
+            UserPreference.setUserMode(this, "view");
+            UserPreference.setUserName(this, userName);
+
+            Intent i = new Intent(LoginActivity.this, USBCameraActivity.class);
+            i.putExtra("account",userName);
+            startActivity(i);
+            LoginActivity.this.finish();
+        } else {
+            Alert.showAlert(LoginActivity.this, "Đăng nhập không thành công");
+        }
+    }
+    private void addAccount(int i) {
+        db = FirebaseFirestore.getInstance();
+
+        Map<String, Object> city = new HashMap<>();
+        city.put("appID", "3ef1bd9de5f7480ead02c2fe4de7ae94");
+        city.put("password", "123456");
+        city.put("appCertificate", "795f5e5ad0f6408394c8c48aa60753e6");
+
+        String userName = "abcde"+ i ;
+        db.collection("users").document(userName)
+                .set(city)
+                .addOnSuccessListener(new OnSuccessListener<Void>() {
+                    @Override
+                    public void onSuccess(Void aVoid) {
+                        Log.d(TAG, "DocumentSnapshot successfully written!");
+                    }
+                })
+                .addOnFailureListener(new OnFailureListener() {
+                    @Override
+                    public void onFailure(@NonNull Exception e) {
+                        Log.w(TAG, "Error writing document", e);
+                    }
+                });
+    }
+}

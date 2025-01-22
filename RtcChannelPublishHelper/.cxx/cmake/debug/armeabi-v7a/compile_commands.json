@@ -1,0 +1,7 @@
+[
+{
+  "directory": "/Users/nguyenlinh/Downloads/live-streaming-android-master/RtcChannelPublishHelper/.cxx/cmake/debug/armeabi-v7a",
+  "command": "/Users/nguyenlinh/Library/Android/sdk/ndk/21.4.7075529/toolchains/llvm/prebuilt/darwin-x86_64/bin/clang++ --target=armv7-none-linux-androideabi18 --gcc-toolchain=/Users/nguyenlinh/Library/Android/sdk/ndk/21.4.7075529/toolchains/llvm/prebuilt/darwin-x86_64 --sysroot=/Users/nguyenlinh/Library/Android/sdk/ndk/21.4.7075529/toolchains/llvm/prebuilt/darwin-x86_64/sysroot  -Dapm_plugin_agora_rtc_player_EXPORTS -I../../../../src/main/cpp/include  -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security  -std=c++11 -O0 -fno-limit-debug-info  -fPIC   -o CMakeFiles/apm-plugin-agora-rtc-player.dir/src/main/cpp/agora_plugin_rtc.cpp.o -c /Users/nguyenlinh/Downloads/live-streaming-android-master/RtcChannelPublishHelper/src/main/cpp/agora_plugin_rtc.cpp",
+  "file": "/Users/nguyenlinh/Downloads/live-streaming-android-master/RtcChannelPublishHelper/src/main/cpp/agora_plugin_rtc.cpp"
+}
+]

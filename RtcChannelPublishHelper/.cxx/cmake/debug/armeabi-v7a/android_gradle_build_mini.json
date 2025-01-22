@@ -1,0 +1,33 @@
+{
+  "buildFiles": [
+    "/Users/nguyenlinh/Downloads/live-streaming-android-master/RtcChannelPublishHelper/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/Users/nguyenlinh/Library/Android/sdk/cmake/3.10.2.4988404/bin/ninja",
+      "-C",
+      "/Users/nguyenlinh/Downloads/live-streaming-android-master/RtcChannelPublishHelper/.cxx/cmake/debug/armeabi-v7a",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/Users/nguyenlinh/Library/Android/sdk/cmake/3.10.2.4988404/bin/ninja",
+    "-C",
+    "/Users/nguyenlinh/Downloads/live-streaming-android-master/RtcChannelPublishHelper/.cxx/cmake/debug/armeabi-v7a",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "apm-plugin-agora-rtc-player-Debug-armeabi-v7a": {
+      "artifactName": "apm-plugin-agora-rtc-player",
+      "buildCommandComponents": [
+        "/Users/nguyenlinh/Library/Android/sdk/cmake/3.10.2.4988404/bin/ninja",
+        "-C",
+        "/Users/nguyenlinh/Downloads/live-streaming-android-master/RtcChannelPublishHelper/.cxx/cmake/debug/armeabi-v7a",
+        "apm-plugin-agora-rtc-player"
+      ],
+      "abi": "armeabi-v7a",
+      "output": "/Users/nguyenlinh/Downloads/live-streaming-android-master/RtcChannelPublishHelper/build/intermediates/cmake/debug/obj/armeabi-v7a/libapm-plugin-agora-rtc-player.so",
+      "runtimeFiles": []
+    }
+  }
+}

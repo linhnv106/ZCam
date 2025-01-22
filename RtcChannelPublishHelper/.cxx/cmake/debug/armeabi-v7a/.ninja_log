@@ -1,0 +1,3 @@
+# ninja log v5
+0	733	1700065180	CMakeFiles/apm-plugin-agora-rtc-player.dir/src/main/cpp/agora_plugin_rtc.cpp.o	43128af64ce3c3bf
+733	840	1700065181	../../../../build/intermediates/cmake/debug/obj/armeabi-v7a/libapm-plugin-agora-rtc-player.so	14715a86d427b11

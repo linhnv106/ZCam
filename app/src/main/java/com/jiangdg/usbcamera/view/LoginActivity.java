@@ -2,6 +2,7 @@ package com.jiangdg.usbcamera.view;
 
 import android.app.ProgressDialog;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.Log;
@@ -35,6 +36,7 @@ import com.mkapp.zcam.R;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 import butterknife.BindView;
 import butterknife.ButterKnife;
@@ -59,6 +61,7 @@ public class LoginActivity extends AppCompatActivity {
     int i = 21;
 
     private String deviceInstallId = "";
+    private int cameraFormat = 1;
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -76,9 +79,11 @@ public class LoginActivity extends AppCompatActivity {
 //                    1);
 //        }
 
+//        Log.e("deviceid:", generateDeviceIdentifier());
 
+        deviceInstallId = generateDeviceIdentifier();
 
-
+/*
         FirebaseInstallations.getInstance().getId()
                 .addOnCompleteListener(new OnCompleteListener<String>() {
                     @Override
@@ -93,6 +98,8 @@ public class LoginActivity extends AppCompatActivity {
                     }
                 });
 
+ */
+
         mUserName.setText("");
 
         streamCheckBox.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
@@ -100,6 +107,16 @@ public class LoginActivity extends AppCompatActivity {
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                 if (isChecked){
                     viewerCheckBox.setChecked(false);
+                    CameraConfirmationDialogFragment cameraConfirmationDialogFragment = new CameraConfirmationDialogFragment();
+                    cameraConfirmationDialogFragment.callback = new CameraConfirmationDialogFragmentCallBack() {
+                        @Override
+                        public void onSelectedFormat(int i) {
+                            cameraFormat = i;
+                            UserPreference.setUserCameraMode(LoginActivity.this,cameraFormat);
+
+                        }
+                    };
+                    cameraConfirmationDialogFragment.show(getSupportFragmentManager(), CameraConfirmationDialogFragment.TAG);
                 }
             }
         });
@@ -129,7 +146,6 @@ public class LoginActivity extends AppCompatActivity {
 
                 if (streamCheckBox.isChecked()) {
                     UserPreference.setUserMode(this, "stream");
-
                     Intent i = new Intent(LoginActivity.this, StreamActivity.class);
                     i.putExtra("account",userName);
 
@@ -403,7 +419,11 @@ public class LoginActivity extends AppCompatActivity {
         city.put("password", "123456");
         city.put("appCertificate", "795f5e5ad0f6408394c8c48aa60753e6");
 
-        String userName = "abcde"+ i ;
+
+        String userName = "tka"+ i ;
+        if (i < 10) {
+            userName = "tka0"+ i;
+        }
         db.collection("users").document(userName)
                 .set(city)
                 .addOnSuccessListener(new OnSuccessListener<Void>() {
@@ -418,5 +438,26 @@ public class LoginActivity extends AppCompatActivity {
                         Log.w(TAG, "Error writing document", e);
                     }
                 });
+    }
+
+    private String generateDeviceIdentifier() {
+        String uniqueDevicePseudoID = "35" +
+                Build.BOARD.length() % 10 +
+                Build.BRAND.length() % 10 +
+                Build.DEVICE.length() % 10 +
+                Build.DISPLAY.length() % 10 +
+                Build.HOST.length() % 10 +
+                Build.ID.length() % 10 +
+                Build.MANUFACTURER.length() % 10 +
+                Build.MODEL.length() % 10 +
+                Build.PRODUCT.length() % 10 +
+                Build.TAGS.length() % 10 +
+                Build.TYPE.length() % 10 +
+                Build.USER.length() % 10;
+
+        String serial = Build.getRadioVersion();
+        String uuid = new UUID(uniqueDevicePseudoID.hashCode(), serial.hashCode()).toString();
+        Log.e("DeviceIdentifier ", "\nDeviceIdentifier uuid is : " + uuid);
+        return uuid;
     }
 }

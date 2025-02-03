@@ -81,4 +81,18 @@ public class UserPreference {
 
         return sharedpreferences.getString("appId", "");
     }
+
+    public static void setUserCameraMode(Context context, int mode) {
+        SharedPreferences sharedpreferences = context.getSharedPreferences(USB_CAMERA, Context.MODE_PRIVATE);
+
+        SharedPreferences.Editor editor = sharedpreferences.edit();
+
+        editor.putInt("modeFormat", mode);
+        editor.apply();
+    }
+    public static int getUserCameraMode(Context context) {
+        SharedPreferences sharedpreferences = context.getSharedPreferences(USB_CAMERA, Context.MODE_PRIVATE);
+
+        return sharedpreferences.getInt("modeFormat", 1);
+    }
 }

@@ -88,6 +88,7 @@ import com.mkapp.zcam.R;
 import com.serenegiant.usb.CameraDialog;
 import com.serenegiant.usb.Size;
 import com.serenegiant.usb.USBMonitor;
+import com.serenegiant.usb.UVCCamera;
 import com.serenegiant.usb.common.AbstractUVCCameraHandler;
 import com.serenegiant.usb.widget.CameraViewInterface;
 import com.serenegiant.usb.widget.UVCCameraTextureView;
@@ -97,6 +98,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import butterknife.BindView;
 import butterknife.ButterKnife;
@@ -211,6 +213,8 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     private String mChannelLocal = "";
     private String mTokenLocal = "";
 
+    private int FRAME_FORMAT = UVCCamera.FRAME_FORMAT_YUYV;
+
     private BroadcastReceiver mBatInfoReceiver = new BroadcastReceiver(){
         @Override
         public void onReceive(Context ctxt, Intent intent) {
@@ -240,6 +244,8 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         ButterKnife.bind(this);
         userName = getIntent().getStringExtra("account");
         userName = UserPreference.getUserName(this);
+        FRAME_FORMAT = UserPreference.getUserCameraMode(this);
+
         initView();
         flashLight = new FlashLight(this);
         handler = new Handler(Looper.getMainLooper());
@@ -323,7 +329,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             mUVCCameraView.setCallback(this);
 
             mCameraHelper = UVCCameraHelper.getInstance();
-            mCameraHelper.setDefaultFrameFormat(UVCCameraHelper.FRAME_FORMAT_YUYV);
+            mCameraHelper.setDefaultFrameFormat(FRAME_FORMAT);
             mCameraHelper.initUSBMonitor(this, mUVCCameraView, listener);
 //            switchCamera();
         } catch (Exception e) {

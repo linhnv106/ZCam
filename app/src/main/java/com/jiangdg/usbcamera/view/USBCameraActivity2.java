@@ -727,10 +727,10 @@ public class USBCameraActivity2 extends AppCompatActivity implements CameraDialo
                 mCameraType = CAMERA_BACK;
                 switchCamera();
                 break;
-            case R.id.menu_usb:
-                mCameraType = CAMERA_USB;
-                switchCamera();
-                break;
+//            case R.id.menu_usb:
+//                mCameraType = CAMERA_USB;
+//                switchCamera();
+//                break;
 //            case R.id.menu_hide:
 //                hideAllView();
 //                break;

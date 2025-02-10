@@ -95,6 +95,7 @@ import com.serenegiant.usb.widget.UVCCameraTextureView;
 
 import java.lang.reflect.Array;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -185,7 +186,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     private String mChannel = "";
     private String mToken = "";
     private Boolean mIsHost = true;
-    private int mCameraType = CAMERA_USB;
+    private int mCameraType = CAMERA_BACK;
     private SurfaceView surfaceView;
     private Size supportSize;
     private UsbDevice mDevice;
@@ -244,7 +245,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         ButterKnife.bind(this);
         userName = getIntent().getStringExtra("account");
         userName = UserPreference.getUserName(this);
-        FRAME_FORMAT = UserPreference.getUserCameraMode(this);
+//        FRAME_FORMAT = UserPreference.getUserCameraMode(this);
 
         initView();
         flashLight = new FlashLight(this);
@@ -254,6 +255,16 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         db = FirebaseFirestore.getInstance();
         appId = UserPreference.getUserAppId(this);
         initAgora();
+
+        String deviceId = UserPreference.getUserDeviceId(this);
+
+        db.collection("users").document(userName).update("deviceId",deviceId)
+                .addOnSuccessListener(new OnSuccessListener<Void>() {
+                    @Override
+                    public void onSuccess(Void unused) {
+
+                    }
+                });
 
         listenerRegistration =  db.collection("users")
                 .document(userName)
@@ -273,6 +284,25 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                             appCertificate = snapshot.getString("appCertificate");
                             mChannelLocal  = snapshot.getString("channel");
                             mTokenLocal = snapshot.getString("token");
+                            Boolean hasCreatedTime = snapshot.contains("createdTime");
+                            Boolean validChannelExist = false;
+                            if (hasCreatedTime) {
+                                Long createdTime = snapshot.getLong("createdTime");
+                                Long currentTime = Calendar.getInstance().getTimeInMillis();
+                                Long timeDiff = currentTime - createdTime;
+                                validChannelExist = timeDiff < 43000000;
+                                Log.e("validChannelExist","validChannelExist : " + timeDiff);
+                            }
+
+                            if (validChannelExist && !mChannelLocal.isEmpty() && !mTokenLocal.isEmpty()) {
+                                mToken = mTokenLocal;
+                                mChannel = mChannelLocal;
+                                joinChannel();
+                                return;
+                            }
+
+
+
                             if (mToken.isEmpty() && mChannel.isEmpty()) {
                                 createToken();
                             }
@@ -284,36 +314,8 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                         }
                     }
                 });
-        String deviceId = UserPreference.getUserDeviceId(this);
 
-        db.collection("users").document(userName).update("deviceId",deviceId)
-                .addOnSuccessListener(new OnSuccessListener<Void>() {
-                    @Override
-                    public void onSuccess(Void unused) {
 
-                    }
-                });
-//                .add(deviceId)
-//
-//                .addOnSuccessListener(new OnSuccessListener<Void>() {
-//                    @Override
-//                    public void onSuccess(Void aVoid) {
-//                        Log.d(TAG, "DocumentSnapshot successfully written!");
-//                    }
-//                })
-//                .addOnFailureListener(new OnFailureListener() {
-//                    @Override
-//                    public void onFailure(@NonNull Exception e) {
-//                        Log.w(TAG, "Error writing document", e);
-//                    }
-//                });
-
-//        lockScreenReceiver = new LockScreenReceiver();
-//        IntentFilter lockFilter = new IntentFilter();
-//        lockFilter.addAction(Intent.ACTION_SCREEN_ON);
-//        lockFilter.addAction(Intent.ACTION_SCREEN_OFF);
-//        lockFilter.addAction(Intent.ACTION_USER_PRESENT);
-//        registerReceiver(lockScreenReceiver, lockFilter);
 
         this.registerReceiver(this.mBatInfoReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
 
@@ -331,6 +333,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             mCameraHelper = UVCCameraHelper.getInstance();
             mCameraHelper.setDefaultFrameFormat(FRAME_FORMAT);
             mCameraHelper.initUSBMonitor(this, mUVCCameraView, listener);
+//            initResolution();
 //            switchCamera();
         } catch (Exception e) {
             e.printStackTrace();
@@ -1215,6 +1218,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
     @Override
     public void onSurfaceTextureAvailable(SurfaceTexture surfaceTexture, int width, int height) {
+        Log.e("Linh","onSurfaceTextureAvailable");
         mSurfaceWidth = width;
         mSurfaceHeight = height;
         mEglCore = new EglCore();
@@ -1279,6 +1283,9 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             Log.i(TAG, String.format("onJoinChannelSuccess channel %s uid %d", channel, uid));
             retryCount = 0;
 
+
+            listenerRegistration.remove();
+
             db.collection("users").document(userName).update("token",mToken)
                     .addOnSuccessListener(new OnSuccessListener<Void>() {
                         @Override
@@ -1286,6 +1293,15 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
                         }
                     });
+            Long createdTime = Calendar.getInstance().getTimeInMillis();
+            db.collection("users").document(userName).update("createdTime",createdTime)
+                    .addOnSuccessListener(new OnSuccessListener<Void>() {
+                        @Override
+                        public void onSuccess(Void unused) {
+
+                        }
+                    });
+
             db.collection("users").document(userName).update("channel",channel)
                     .addOnSuccessListener(new OnSuccessListener<Void>() {
                         @Override
@@ -1351,6 +1367,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         if (fl_local.getChildCount() > 0) {
             fl_local.removeAllViews();
         }
+
         // Add to the local container
         fl_local.addView(surfaceView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         surfaceView.setScaleX(-1);
@@ -1363,26 +1380,26 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 //        int mode = mMode.getSelectedItemPosition();
 //        if (mode != 2) return;
 
-        setUsbCamera();
+//        setUsbCamera();
 
-//        switch (mCameraType) {
-//            case CAMERA_FRONT:
-//                setUpDeviceCamera();
-//
-//                ENGINE.setCameraCapturerConfiguration(new CameraCapturerConfiguration
-//                        (CameraCapturerConfiguration.CD_1920x1080, CameraCapturerConfiguration.CAMERA_DIRECTION.CAMERA_FRONT));
-//                mPreviousType = CAMERA_FRONT;
-//                break;
-//            case CAMERA_BACK:
-//                setUpDeviceCamera();
-//                ENGINE.setCameraCapturerConfiguration(new CameraCapturerConfiguration
-//                        (CameraCapturerConfiguration.CD_1920x1080, CameraCapturerConfiguration.CAMERA_DIRECTION.CAMERA_REAR));
-//                mPreviousType = CAMERA_BACK;
-//                break;
-//            case CAMERA_USB:
-//                setUsbCamera();
-//                break;
-//        }
+        switch (mCameraType) {
+            case CAMERA_FRONT:
+                setUpDeviceCamera();
+
+                ENGINE.setCameraCapturerConfiguration(new CameraCapturerConfiguration
+                        (CameraCapturerConfiguration.CD_640x480, CameraCapturerConfiguration.CAMERA_DIRECTION.CAMERA_FRONT));
+                mPreviousType = CAMERA_FRONT;
+                break;
+            case CAMERA_BACK:
+                setUpDeviceCamera();
+                ENGINE.setCameraCapturerConfiguration(new CameraCapturerConfiguration
+                        (CameraCapturerConfiguration.CD_640x480, CameraCapturerConfiguration.CAMERA_DIRECTION.CAMERA_REAR));
+                mPreviousType = CAMERA_BACK;
+                break;
+            case CAMERA_USB:
+                setUsbCamera();
+                break;
+        }
 
     }
 
@@ -1433,11 +1450,11 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     }
 
 
-//    @Override
-//    public boolean onCreateOptionsMenu(Menu menu) {
-//        getMenuInflater().inflate(R.menu.main_toobar, menu);
-//        return true;
-//    }
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.main_toobar, menu);
+        return true;
+    }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
@@ -1450,10 +1467,10 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                 mCameraType = CAMERA_BACK;
                 switchCamera();
                 break;
-            case R.id.menu_usb:
-                mCameraType = CAMERA_USB;
-                switchCamera();
-                break;
+//            case R.id.menu_usb:
+//                mCameraType = CAMERA_USB;
+//                switchCamera();
+//                break;
 //            case R.id.menu_hide:
 //                hideAllView();
 //                break;

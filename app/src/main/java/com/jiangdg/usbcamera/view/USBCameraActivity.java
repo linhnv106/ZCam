@@ -278,10 +278,16 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
         userName = getIntent().getStringExtra("account");
         userName = UserPreference.getUserName(this);
 
+        String viewerDeviceId = UserPreference.getUserDeviceId(this);
 
-        Log.e("Linh","username ->" + userName);
-        Log.e("Linh","token ->" + mToken);
-        Log.e("Linh","mChannel ->" + mChannel);
+        db.collection("users").document(userName).update("viewerDeviceId",viewerDeviceId)
+                .addOnSuccessListener(new OnSuccessListener<Void>() {
+                    @Override
+                    public void onSuccess(Void unused) {
+
+                    }
+                });
+
 
 //        createToken();
         listenerRegistration =  db.collection("users")
@@ -294,11 +300,21 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
                             Log.w(TAG, "Listen failed.", e);
                             return;
                         }
+                        Log.e("Linh","listenerRegistration ->" + userName);
 
                         if (snapshot != null && snapshot.exists()) {
                             Log.d(TAG, "Current data: " + snapshot.getData());
                             appId = snapshot.getString("appID");
                             appCertificate = snapshot.getString("appCertificate");
+
+                            if (snapshot.contains("viewerDeviceChanged")) {
+                                Boolean forceLogout = snapshot.getBoolean("viewerDeviceChanged");
+
+                                if (forceLogout) {
+                                    forceViewerLogout();
+                                    return;
+                                }
+                            }
                             initAgora();
                             mToken = snapshot.getString("token");
                             mChannel = snapshot.getString("channel");
@@ -362,6 +378,25 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
                 });
     }
 
+    private void forceViewerLogout() {
+        db.collection("users").document(userName).update("viewerDeviceChanged",false)
+                .addOnSuccessListener(new OnSuccessListener<Void>() {
+                    @Override
+                    public void onSuccess(Void unused) {
+
+                    }
+                });
+
+        ENGINE.leaveChannel();
+        UserPreference.setUserMode(USBCameraActivity.this,"");
+        UserPreference.setUserName(USBCameraActivity.this,"");
+        UserPreference.clear(USBCameraActivity.this);
+        Intent i = new Intent(USBCameraActivity.this, LoginActivity.class);
+        startActivity(i);
+        USBCameraActivity.this.finish();
+        listenerRegistration.remove();
+        listenerRegistrationStream.remove();
+    }
 
 
     private void updateBatteryText(String batteryLevel ) {
@@ -1628,10 +1663,10 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
                 mCameraType = CAMERA_BACK;
                 switchCamera();
                 break;
-            case R.id.menu_usb:
-                mCameraType = CAMERA_USB;
-                switchCamera();
-                break;
+//            case R.id.menu_usb:
+//                mCameraType = CAMERA_USB;
+//                switchCamera();
+//                break;
 
         }
         return true;

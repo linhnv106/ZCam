@@ -9,10 +9,10 @@
         android:id="@+id/menu_back"
         android:title="Camera sau"
         app:showAsAction="never" />
-    <item
-        android:id="@+id/menu_usb"
-        android:title="USB"
-        app:showAsAction="never" />
+<!--    <item-->
+<!--        android:id="@+id/menu_usb"-->
+<!--        android:title="USB"-->
+<!--        app:showAsAction="never" />-->
 <!--    <item-->
 <!--        android:id="@+id/menu_hide"-->
 <!--        android:title="Ẩn"-->

@@ -35,6 +35,7 @@ import com.mkapp.zcam.R;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -68,6 +69,17 @@ public class LoginActivity extends AppCompatActivity {
         db = FirebaseFirestore.getInstance();
         setContentView(R.layout.activity_login);
         ButterKnife.bind(this);
+        Boolean isForceLogout = UserPreference.getForceLogoutMode(this);
+
+        checkAppConfig();
+        if ( isForceLogout) {
+            String userName = UserPreference.getUserName(this);
+            String password = UserPreference.getUserPassword(this, userName);
+            addAccount(userName,password);
+            UserPreference.setForceLogoutMode(this, false);
+
+        }
+
 //        String userName = UserPreference.getUserName(this);
 //        if (!TextUtils.isEmpty(userName)) {
 //            Intent i = new Intent(LoginActivity.this, USBCameraActivity.class);
@@ -107,7 +119,7 @@ public class LoginActivity extends AppCompatActivity {
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                 if (isChecked){
                     viewerCheckBox.setChecked(false);
-                    /*
+
                     CameraConfirmationDialogFragment cameraConfirmationDialogFragment = new CameraConfirmationDialogFragment();
                     cameraConfirmationDialogFragment.callback = new CameraConfirmationDialogFragmentCallBack() {
                         @Override
@@ -119,7 +131,7 @@ public class LoginActivity extends AppCompatActivity {
                     };
                     cameraConfirmationDialogFragment.show(getSupportFragmentManager(), CameraConfirmationDialogFragment.TAG);
 
-                     */
+
                 }
             }
         });
@@ -132,10 +144,19 @@ public class LoginActivity extends AppCompatActivity {
                 }
             }
         });
+
+
+
+    }
+
+    private void checkLoggedInUser() {
         String userName = UserPreference.getUserName(this);
         String mode = UserPreference.getUserMode(this);
         String token = UserPreference.getUserToken(this);
 
+        String password = UserPreference.getUserPassword(this, userName);
+        mUserName.setText(userName);
+        mPassword.setText(password);
 
         if (userName!= null && !mode.isEmpty() && !token.isEmpty()) {
             mUserName.setText(userName);
@@ -166,8 +187,6 @@ public class LoginActivity extends AppCompatActivity {
                 }
             }
         }
-
-
     }
 
     public void login(View view) {
@@ -350,14 +369,18 @@ public class LoginActivity extends AppCompatActivity {
                                 UserPreference.setUserName(LoginActivity.this, userName);
                                 UserPreference.setUserMode(LoginActivity.this, "stream");
                                 UserPreference.setUserDeviceId(LoginActivity.this, deviceInstallId);
-                                if(appId != null) {
-                                    UserPreference.setUserAppId(LoginActivity.this, appId);
-                                }
+                                String password = mPassword.getText().toString();
+                                UserPreference.setUserPassword(LoginActivity.this, userName, password);
+
+
+//                                if(appId != null) {
+//                                    UserPreference.setUserAppId(LoginActivity.this, appId);
+//                                }
 
 
                                 Intent i = new Intent(LoginActivity.this, StreamActivity.class);
                                 i.putExtra("account",userName);
-                                i.putExtra("appId",appId);
+//                                i.putExtra("appId",appId);
 
                                 startActivity(i);
                                 LoginActivity.this.finish();
@@ -368,7 +391,45 @@ public class LoginActivity extends AppCompatActivity {
 
                         } else {
                             Log.d(TAG, "Current data: null");
-                            Alert.showAlert(LoginActivity.this, "Không thể kết nối");
+//                            Alert.showAlert(LoginActivity.this, "Không thể kết nối");
+                            String password = mPassword.getText().toString();
+                            UserPreference.setUserName(LoginActivity.this, userName);
+                            UserPreference.setUserPassword(LoginActivity.this, userName, password);
+                            UserPreference.setUserMode(LoginActivity.this, "stream");
+
+                            addAccount(userName,password);
+                            Intent i = new Intent(LoginActivity.this, StreamActivity.class);
+                            i.putExtra("account",userName);
+                            startActivity(i);
+                            LoginActivity.this.finish();
+
+                        }
+                    }
+                });
+    }
+
+    private  void checkAppConfig() {
+        db = FirebaseFirestore.getInstance();
+
+        db.collection("config")
+                .document("agora")
+                .addSnapshotListener(new EventListener<DocumentSnapshot>() {
+                    @Override
+                    public void onEvent(@Nullable DocumentSnapshot snapshot,
+                                        @Nullable FirebaseFirestoreException e) {
+                        if (e != null) {
+                            Log.w(TAG, "Listen failed.", e);
+                            return;
+                        }
+
+                        if (snapshot != null && snapshot.exists()) {
+                            Log.d(TAG, "Current data: " + snapshot.getData());
+                            String appCert = snapshot.getString("appCertificate");
+                            String appId = snapshot.getString("appID");
+
+                           UserPreference.setAppCertId(LoginActivity.this,appCert);
+                           UserPreference.setUserAppId(LoginActivity.this,appId);
+                           checkLoggedInUser();
 
                         }
                     }
@@ -398,7 +459,8 @@ public class LoginActivity extends AppCompatActivity {
                                 UserPreference.setUserMode(LoginActivity.this, "view");
                                 UserPreference.setUserName(LoginActivity.this, userName);
                                 UserPreference.setUserDeviceId(LoginActivity.this, deviceInstallId);
-
+                                String password = mPassword.getText().toString();
+                                UserPreference.setUserPassword(LoginActivity.this, userName, password);
                                 Intent i = new Intent(LoginActivity.this, USBCameraActivity.class);
                                 i.putExtra("account",userName);
                                 startActivity(i);
@@ -420,12 +482,21 @@ public class LoginActivity extends AppCompatActivity {
                                 };
                                 confirmViewerLoginFragment.show(getSupportFragmentManager(), CameraConfirmationDialogFragment.TAG);
 
-
                             }
 
                         } else {
                             Log.d(TAG, "Current data: null");
-                            Alert.showAlert(LoginActivity.this, "Không thể kết nối");
+//                            Alert.showAlert(LoginActivity.this, "Không thể kết nối");
+                            String password = mPassword.getText().toString();
+                            UserPreference.setUserName(LoginActivity.this, userName);
+                            UserPreference.setUserPassword(LoginActivity.this, userName, password);
+                            UserPreference.setUserMode(LoginActivity.this, "view");
+                            addAccount(userName,password);
+
+                            Intent i = new Intent(LoginActivity.this, USBCameraActivity.class);
+                            i.putExtra("account",userName);
+                            startActivity(i);
+                            LoginActivity.this.finish();
 
                         }
                     }
@@ -491,15 +562,47 @@ public class LoginActivity extends AppCompatActivity {
         db = FirebaseFirestore.getInstance();
 
         Map<String, Object> city = new HashMap<>();
-        city.put("appID", "3ef1bd9de5f7480ead02c2fe4de7ae94");
-        city.put("password", "123456");
-        city.put("appCertificate", "795f5e5ad0f6408394c8c48aa60753e6");
+        city.put("appID", "e0fd6291f7824f87bad4fafd75c0170c");
+        city.put("password", "a123456");
+        city.put("appCertificate", "389ccbea852f43039ea9a13e7e9df35c");
 
 
-        String userName = "tka"+ i ;
+        String userName = "tkd"+ i ;
         if (i < 10) {
-            userName = "tka0"+ i;
+            userName = "tkd0"+ i;
         }
+        db.collection("users").document(userName)
+                .set(city)
+                .addOnSuccessListener(new OnSuccessListener<Void>() {
+                    @Override
+                    public void onSuccess(Void aVoid) {
+                        Log.d(TAG, "DocumentSnapshot successfully written!");
+                    }
+                })
+                .addOnFailureListener(new OnFailureListener() {
+                    @Override
+                    public void onFailure(@NonNull Exception e) {
+                        Log.w(TAG, "Error writing document", e);
+                    }
+                });
+    }
+
+    private void addAccount(String userName, String pwd) {
+        if (userName.isEmpty() || pwd.isEmpty()) {
+            return;
+        }
+        db = FirebaseFirestore.getInstance();
+
+        Map<String, Object> city = new HashMap<>();
+        city.put("appID", "e0fd6291f7824f87bad4fafd75c0170c");
+        city.put("password", pwd);
+        city.put("appCertificate", "389ccbea852f43039ea9a13e7e9df35c");
+
+
+//        String userName = "tkd"+ i ;
+//        if (i < 10) {
+//            userName = "tkd0"+ i;
+//        }
         db.collection("users").document(userName)
                 .set(city)
                 .addOnSuccessListener(new OnSuccessListener<Void>() {

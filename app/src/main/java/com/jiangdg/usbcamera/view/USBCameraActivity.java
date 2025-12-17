@@ -277,7 +277,10 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
         db = FirebaseFirestore.getInstance();
         userName = getIntent().getStringExtra("account");
         userName = UserPreference.getUserName(this);
+        appCertificate = UserPreference.getAppCertId(this);
+        appId = UserPreference.getUserAppId(this);
 
+        Log.e("userName", "-> "+ userName);
         String viewerDeviceId = UserPreference.getUserDeviceId(this);
 
         db.collection("users").document(userName).update("viewerDeviceId",viewerDeviceId)
@@ -304,8 +307,8 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
 
                         if (snapshot != null && snapshot.exists()) {
                             Log.d(TAG, "Current data: " + snapshot.getData());
-                            appId = snapshot.getString("appID");
-                            appCertificate = snapshot.getString("appCertificate");
+//                            appId = snapshot.getString("appID");
+//                            appCertificate = snapshot.getString("appCertificate");
 
                             if (snapshot.contains("viewerDeviceChanged")) {
                                 Boolean forceLogout = snapshot.getBoolean("viewerDeviceChanged");
@@ -321,8 +324,8 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
 
 //                            if (mToken != null && mChannel != null) {
 //                                joinChannel();
-//                                connect();
-                                createToken();
+                                connect();
+//                                createToken();
 
 //                            }
 
@@ -351,7 +354,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
                             Log.d(TAG, "Current data: " + snapshot.getData());
                             Boolean vibrateShort = snapshot.getBoolean("vibrateShort");
                             Boolean vibrateLong = snapshot.getBoolean("vibrateLong");
-                            Boolean isFlash = snapshot.getBoolean("isFlash");
+                            Boolean isFlash = snapshot.getBoolean("flash");
                             String resolution = snapshot.getString("resolution");
                             String batteryLevel = snapshot.getString("batteryLevel");
                             if (batteryLevel != null ) {
@@ -387,15 +390,18 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
                     }
                 });
 
-        ENGINE.leaveChannel();
+        if (ENGINE != null) {
+            ENGINE.leaveChannel();
+        }
+        listenerRegistration.remove();
+        listenerRegistrationStream.remove();
         UserPreference.setUserMode(USBCameraActivity.this,"");
         UserPreference.setUserName(USBCameraActivity.this,"");
         UserPreference.clear(USBCameraActivity.this);
         Intent i = new Intent(USBCameraActivity.this, LoginActivity.class);
         startActivity(i);
         USBCameraActivity.this.finish();
-        listenerRegistration.remove();
-        listenerRegistrationStream.remove();
+
     }
 
 
@@ -705,11 +711,12 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
                             public void onClick(DialogInterface dialog, int whichButton) {
                                 ENGINE.leaveChannel();
                                 UserPreference.setUserMode(USBCameraActivity.this,"");
-                                UserPreference.setUserName(USBCameraActivity.this,"");
-                                UserPreference.clear(USBCameraActivity.this);
-                                Intent i = new Intent(USBCameraActivity.this, LoginActivity.class);
-                                startActivity(i);
-                                USBCameraActivity.this.finish();
+//                                UserPreference.setUserName(USBCameraActivity.this,"");
+                                UserPreference.setUserToken(USBCameraActivity.this,"");
+//                                UserPreference.clear(USBCameraActivity.this);
+//                                Intent i = new Intent(USBCameraActivity.this, LoginActivity.class);
+//                                startActivity(i);
+                                USBCameraActivity.this.finishAndRemoveTask();
 
 //                                Toast.makeText(MainActivity.this, "Yaay", Toast.LENGTH_SHORT).show();
                             }})
@@ -728,11 +735,15 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
                             public void onClick(DialogInterface dialog, int whichButton) {
                                 ENGINE.leaveChannel();
                                 UserPreference.setUserMode(USBCameraActivity.this,"");
-                                UserPreference.setUserName(USBCameraActivity.this,"");
-                                UserPreference.clear(USBCameraActivity.this);
-                                Intent i = new Intent(USBCameraActivity.this, LoginActivity.class);
-                                startActivity(i);
-                                USBCameraActivity.this.finish();
+                                UserPreference.setUserToken(USBCameraActivity.this,"");
+
+//                                UserPreference.setUserName(USBCameraActivity.this,"");
+//                                UserPreference.clear(USBCameraActivity.this);
+//                                Intent i = new Intent(USBCameraActivity.this, LoginActivity.class);
+//                                startActivity(i);
+//                                USBCameraActivity.this.finish();
+                                USBCameraActivity.this.finishAndRemoveTask();
+
 
 //                                Toast.makeText(MainActivity.this, "Yaay", Toast.LENGTH_SHORT).show();
                             }})
@@ -1391,7 +1402,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
         ));
         /**Set up to play remote sound with receiver*/
         ENGINE.setDefaultAudioRoutetoSpeakerphone(false);
-        ENGINE.setEnableSpeakerphone(true);
+        ENGINE.setEnableSpeakerphone(false);
 //        ENGINE.setVideoSource(new AgoraDefaultSource());
 //        engine.setVideoSource(new AgoraDefaultSource());
 
@@ -1464,6 +1475,10 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
         @Override
         public void onError(int err) {
             Log.e(TAG, String.format("onError code %d message %s", err, RtcEngine.getErrorDescription(err)));
+            if (err == 101 || err == 109 || err == 110){
+                UserPreference.setForceLogoutMode(USBCameraActivity.this,true);
+                forceViewerLogout();
+            }
         }
 
         @Override

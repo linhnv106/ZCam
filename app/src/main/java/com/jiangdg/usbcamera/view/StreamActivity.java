@@ -162,6 +162,11 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     public LinearLayout contrast;
     @BindView(R.id.btnLogout)
     public Button btnLogout;
+    @BindView(R.id.statusView)
+    public Button statusView;
+    @BindView(R.id.cameraHolderView)
+    public FrameLayout cameraHolderView;
+
     private UVCCameraHelper mCameraHelper;
     private CameraViewInterface mUVCCameraView;
     private AlertDialog mDialog;
@@ -186,7 +191,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     private String mChannel = "";
     private String mToken = "";
     private Boolean mIsHost = true;
-    private int mCameraType = CAMERA_BACK;
+    private int mCameraType = CAMERA_FRONT;
     private SurfaceView surfaceView;
     private Size supportSize;
     private UsbDevice mDevice;
@@ -211,8 +216,13 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     private ListenerRegistration listenerRegistration;
     private ListenerRegistration listenerRegistrationStream;
 
+
+    Long mBrightnessValue = 50L;
+    Long mConstractValue = 50L;
+    Long createdTime = 0L;
     private String mChannelLocal = "";
     private String mTokenLocal = "";
+    private Boolean mForceNewSteam = true;
 
     private int FRAME_FORMAT = UVCCamera.FRAME_FORMAT_YUYV;
 
@@ -245,15 +255,18 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         ButterKnife.bind(this);
         userName = getIntent().getStringExtra("account");
         userName = UserPreference.getUserName(this);
-//        FRAME_FORMAT = UserPreference.getUserCameraMode(this);
+        FRAME_FORMAT = UserPreference.getUserCameraMode(this);
 
         initView();
         flashLight = new FlashLight(this);
         handler = new Handler(Looper.getMainLooper());
-
+        mForceNewSteam = true;
+        createdTime = 0L;
 
         db = FirebaseFirestore.getInstance();
         appId = UserPreference.getUserAppId(this);
+        appCertificate = UserPreference.getAppCertId(this);
+
         initAgora();
 
         String deviceId = UserPreference.getUserDeviceId(this);
@@ -274,42 +287,47 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                                         @Nullable FirebaseFirestoreException e) {
                         if (e != null) {
                             Log.w(TAG, "Listen failed.", e);
+                            forceLogout();
                             return;
                         }
 
                         if (snapshot != null && snapshot.exists() ) {
                             Log.d(TAG, "Current data: " + snapshot.getData());
 
-                            appId = snapshot.getString("appID");
-                            appCertificate = snapshot.getString("appCertificate");
+//                            appId = snapshot.getString("appID");
+//                            appCertificate = snapshot.getString("appCertificate");
                             mChannelLocal  = snapshot.getString("channel");
                             mTokenLocal = snapshot.getString("token");
                             Boolean hasCreatedTime = snapshot.contains("createdTime");
                             Boolean validChannelExist = false;
                             if (hasCreatedTime) {
-                                Long createdTime = snapshot.getLong("createdTime");
+                                createdTime = snapshot.getLong("createdTime");
                                 Long currentTime = Calendar.getInstance().getTimeInMillis();
                                 Long timeDiff = currentTime - createdTime;
-                                validChannelExist = timeDiff < 43000000;
+                                validChannelExist = timeDiff < 30000000;
                                 Log.e("validChannelExist","validChannelExist : " + timeDiff);
+                            }
+                            if (mForceNewSteam == true) {
+                                validChannelExist = false;
                             }
 
                             if (validChannelExist && !mChannelLocal.isEmpty() && !mTokenLocal.isEmpty()) {
                                 mToken = mTokenLocal;
                                 mChannel = mChannelLocal;
-                                joinChannel();
+                                connect();
                                 return;
                             }
 
 
 
-                            if (mToken.isEmpty() && mChannel.isEmpty()) {
+//                            if (mToken.isEmpty() && mChannel.isEmpty()) {
+                                createdTime = 0L;
                                 createToken();
-                            }
+//                            }
 
                         } else {
                             Log.d(TAG, "Current data: null");
-                            Alert.showAlert(StreamActivity.this, "Không thể kết nối");
+                            forceLogout();
 
                         }
                     }
@@ -417,7 +435,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         call.enqueue(new Callback<RoomEntity>() {
             @Override
             public void onResponse(Call<RoomEntity> call, Response<RoomEntity> response) {
-
+                Log.e("StreamActivity","createRoom: " + response.toString());
                 RoomEntity res = response.body();
                 if (res == null) {
                     if (mChannelLocal != null && mTokenLocal != null) {
@@ -429,11 +447,12 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
                 }
                 String token = res.getToken();
+//                mForceNewSteam = false;
                 if (!TextUtils.isEmpty(token)) {
                     mChannel = res.getChannelID();
                     mToken = res.getToken();
+                    mForceNewSteam = false;
                     connect();
-
 
                     Toast.makeText(StreamActivity.this, "Kết nối thành công", Toast.LENGTH_LONG).show();
                 }
@@ -448,6 +467,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                     return;
                 }
                 Alert.showAlert(StreamActivity.this, "Không thể kết nối");
+                forceLogout();
 
             }
         });
@@ -457,6 +477,19 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
     }
 
+    private void forceLogout() {
+        ENGINE.leaveChannel();
+        createdTime = 0L;
+        UserPreference.setUserMode(StreamActivity.this,"");
+        UserPreference.setUserName(StreamActivity.this,"");
+        UserPreference.setUserToken(StreamActivity.this,"");
+        UserPreference.setUserDeviceId(StreamActivity.this, "");
+        UserPreference.setForceLogoutMode(StreamActivity.this,true);
+
+        Intent i = new Intent(StreamActivity.this, LoginActivity.class);
+        startActivity(i);
+        StreamActivity.this.finish();
+    }
     private void connect() {
 
 //        Map<String, Object> data = new HashMap<>();
@@ -481,7 +514,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         mCameraHelper.setOnPreviewFrameListener(new AbstractUVCCameraHandler.OnPreViewResultListener() {
             @Override
             public void onPreviewResult(byte[] data) {
-                Log.e("Linh test"," ->" +data);
+//                Log.e("Linh test"," ->" +data);
                 mSource.getConsumer().consumeByteArrayFrame(data, MediaIO.PixelFormat.NV21.intValue(), 640, 480, 0, System.currentTimeMillis());
 
             }
@@ -545,10 +578,14 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
                             public void onClick(DialogInterface dialog, int whichButton) {
                                 ENGINE.leaveChannel();
+                                createdTime = 0L;
+                                /*
                                 UserPreference.setUserMode(StreamActivity.this,"");
                                 UserPreference.setUserName(StreamActivity.this,"");
                                 UserPreference.setUserDeviceId(StreamActivity.this, "");
+                                */
 
+                                UserPreference.setUserToken(StreamActivity.this,"");
                                 Intent i = new Intent(StreamActivity.this, LoginActivity.class);
                                 startActivity(i);
                                 StreamActivity.this.finish();
@@ -599,7 +636,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         List<Size>  supportedPreviewSizes  = mCameraHelper.getSupportedPreviewSizes();
 //        if (supportedPreviewSizes == null) {
 //            resolulion.add("VD_1920x1080");
-            resolulion.add("VD_1280x720");
+        resolulion.add("VD_1280x720");
         resolulion.add("VD_960x720");
         resolulion.add("VD_840x480");
         resolulion.add("VD_640x480");
@@ -644,6 +681,9 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         resolutionSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+
+
+
                 ((MyApplication) StreamActivity.this.getApplication()).getGlobalSettings().setVideoEncodingDimension(resolulion.get(position));
                 ENGINE.setVideoEncoderConfiguration(new VideoEncoderConfiguration(
                         ((MyApplication) StreamActivity.this.getApplication()).getGlobalSettings().getVideoEncodingDimensionObject(),
@@ -674,7 +714,9 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                     default: break;
                 }
 //                mCameraHelper.updateResolution(width,height);
-                updateBrightness(50,50);
+                updateBrightness(mBrightnessValue.intValue(),mConstractValue.intValue());
+
+
             }
 
             @Override
@@ -683,7 +725,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             }
         });
 
-        resolutionSpinner.setSelection(0);
+        resolutionSpinner.setSelection(resolulion.size() - 1);
         ((MyApplication) StreamActivity.this.getApplication()).getGlobalSettings().setVideoEncodingDimension(resolulion.get(0));
         ENGINE.setVideoEncoderConfiguration(new VideoEncoderConfiguration(
                 ((MyApplication) StreamActivity.this.getApplication()).getGlobalSettings().getVideoEncodingDimensionObject(),
@@ -714,6 +756,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                 mCameraHelper.closeCamera();
                 showShortMsg(device.getDeviceName() + " is out");
                 mDevice = null;
+
             }
 
         }
@@ -768,7 +811,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                                             mCameraHelper.updateResolution(640, 480);
                                         }
                                     } else {
-                                        mCameraHelper.updateResolution(1280, 720);
+                                        mCameraHelper.updateResolution(640, 480);
 
                                     }
                                     initResolution();
@@ -785,7 +828,13 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 //                            }
 
 //                            mSeekBrightness.setProgress(mCameraHelper.getModelValue(UVCCameraHelper.MODE_BRIGHTNESS));
-                            updateBrightness(mCameraHelper.getModelValue(UVCCameraHelper.MODE_BRIGHTNESS), 50);
+                            if (mConstractValue != null) {
+                                mCameraHelper.setModelValue(UVCCameraHelper.MODE_CONTRAST, mConstractValue.intValue());
+                            }
+                            if (mBrightnessValue != null) {
+                                mCameraHelper.setModelValue(UVCCameraHelper.MODE_BRIGHTNESS, mBrightnessValue.intValue());
+                            }
+//                            updateBrightness(mCameraHelper.getModelValue(UVCCameraHelper.MODE_BRIGHTNESS), 50);
                         }
                         Looper.loop();
                     }
@@ -794,10 +843,16 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
                     @Override
                     public void run() {
+                        mUsbCameraView.setVisibility(View.VISIBLE);
 
-
+                        cameraHolderView.setVisibility(View.GONE);
+//                        joinChannel();
 //                        setUsbCamera();
-                        pushVideo();
+                        if (statusView.getVisibility() != View.VISIBLE) {
+                            joinChannel();
+                        } else{
+                            pushVideo();
+                        }
 
                     }
                 });
@@ -825,6 +880,15 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         @Override
         public void onDisConnectDev(UsbDevice device) {
             showShortMsg("disconnecting");
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    cameraHolderView.setVisibility(View.VISIBLE);
+                    mUsbCameraView.setVisibility(View.GONE);
+
+                }
+            });
+
         }
     };
     private Boolean isDeviceLocked() {
@@ -1011,14 +1075,14 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                                 }
                                 recreate();
                             }
-                            Long brightness = snapshot.getLong("brightness");
-                            Long constract = snapshot.getLong("constract");
+                            mBrightnessValue = snapshot.getLong("brightness");
+                            mConstractValue = snapshot.getLong("constract");
                             if (mCameraHelper != null && mCameraHelper.isCameraOpened()) {
-                                if (constract != null) {
-                                    mCameraHelper.setModelValue(UVCCameraHelper.MODE_CONTRAST, constract.intValue());
+                                if (mConstractValue != null) {
+                                    mCameraHelper.setModelValue(UVCCameraHelper.MODE_CONTRAST, mConstractValue.intValue());
                                 }
-                                if (brightness != null) {
-                                    mCameraHelper.setModelValue(UVCCameraHelper.MODE_BRIGHTNESS, brightness.intValue());
+                                if (mBrightnessValue != null) {
+                                    mCameraHelper.setModelValue(UVCCameraHelper.MODE_BRIGHTNESS, mBrightnessValue.intValue());
                                 }
 
                             }
@@ -1173,6 +1237,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 //        ENGINE.disableAudio();
         ENGINE.enableAudio();
         ENGINE.setChannelProfile(Constants.CHANNEL_PROFILE_COMMUNICATION);
+//        ENGINE.setAudioProfile(Constants.CHANNEL_PROFILE_LIVE_BROADCASTING,0);
 //        addLocalPreview();
 
         ENGINE.enableVideo();
@@ -1260,7 +1325,18 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         @Override
         public void onError(int err) {
             Log.e(TAG, String.format("onError code %d message %s", err, RtcEngine.getErrorDescription(err)));
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    statusView.setVisibility(View.GONE);
+
+                }
+            });
             if (err == 18) {
+                return;
+            }
+            if (err == 101 || err == 109 || err == 110){
+                forceLogout();
                 return;
             }
             if (retryCount < 3) {
@@ -1275,6 +1351,14 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         @Override
         public void onLeaveChannel(RtcStats stats) {
             super.onLeaveChannel(stats);
+//            statusView.setVisibility(View.GONE);
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    statusView.setVisibility(View.GONE);
+
+                }
+            });
         }
 
         @RequiresApi(api = Build.VERSION_CODES.M)
@@ -1283,8 +1367,15 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             Log.i(TAG, String.format("onJoinChannelSuccess channel %s uid %d", channel, uid));
             retryCount = 0;
 
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    statusView.setVisibility(View.VISIBLE);
 
+                }
+            });
             listenerRegistration.remove();
+            Log.e("Linh","onJoinChannelSuccess: createdTime" +  createdTime);
 
             db.collection("users").document(userName).update("token",mToken)
                     .addOnSuccessListener(new OnSuccessListener<Void>() {
@@ -1293,14 +1384,19 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
                         }
                     });
-            Long createdTime = Calendar.getInstance().getTimeInMillis();
-            db.collection("users").document(userName).update("createdTime",createdTime)
-                    .addOnSuccessListener(new OnSuccessListener<Void>() {
-                        @Override
-                        public void onSuccess(Void unused) {
+            if (createdTime == 0) {
+                Log.e("Linh","onJoinChannelSuccess: createdTime2" +  createdTime);
 
-                        }
-                    });
+                createdTime = Calendar.getInstance().getTimeInMillis();
+
+                db.collection("users").document(userName).update("createdTime", createdTime)
+                        .addOnSuccessListener(new OnSuccessListener<Void>() {
+                            @Override
+                            public void onSuccess(Void unused) {
+
+                            }
+                        });
+            }
 
             db.collection("users").document(userName).update("channel",channel)
                     .addOnSuccessListener(new OnSuccessListener<Void>() {
@@ -1450,11 +1546,11 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     }
 
 
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.main_toobar, menu);
-        return true;
-    }
+//    @Override
+//    public boolean onCreateOptionsMenu(Menu menu) {
+//        getMenuInflater().inflate(R.menu.main_toobar, menu);
+//        return true;
+//    }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {

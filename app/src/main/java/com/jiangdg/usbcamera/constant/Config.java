@@ -1,7 +1,7 @@
 package com.jiangdg.usbcamera.constant;
 
 public class Config {
-    public static final String HOST = "http://159.223.33.183:3000/api/";
+    public static final String HOST = "https://api.goodbids.xyz/api/";
     public static final String LOGIN = "v1/auth/login";
     public static final String CREATE_ROOM = "v1/streams/createStream";
 

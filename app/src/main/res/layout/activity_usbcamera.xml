@@ -229,7 +229,7 @@
                             android:foreground="?android:attr/selectableItemBackground"
                             android:text="1"
                             android:padding="4dp"
-                            android:textColor="@color/ORANGE"
+                            android:textColor="@color/YELLOW"
                             android:textSize="12sp"
 
                             />
@@ -243,7 +243,7 @@
                             android:foreground="?android:attr/selectableItemBackground"
                             android:text="2"
                             android:padding="4dp"
-                            android:textColor="@color/ORANGE"
+                            android:textColor="@color/YELLOW"
                             android:textSize="12sp"
 
                             />
@@ -269,7 +269,7 @@
                             android:foreground="?android:attr/selectableItemBackground"
                             android:text="3"
                             android:padding="4dp"
-                            android:textColor="@color/ORANGE"
+                            android:textColor="@color/YELLOW"
                             android:textSize="12sp"
 
                             />
@@ -283,7 +283,7 @@
                             android:foreground="?android:attr/selectableItemBackground"
                             android:text="4"
                             android:padding="4dp"
-                            android:textColor="@color/ORANGE"
+                            android:textColor="@color/YELLOW"
                             android:textSize="12sp" />
 
                     </LinearLayout>

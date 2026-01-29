@@ -39,6 +39,7 @@ import android.os.Vibrator;
 import android.provider.MediaStore;
 import android.text.TextUtils;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.Surface;
@@ -83,6 +84,7 @@ import com.jiangdg.usbcamera.data.body.RoomRequest;
 import com.jiangdg.usbcamera.data.entity.ChannelEntity;
 import com.jiangdg.usbcamera.data.entity.RoomEntity;
 import com.jiangdg.usbcamera.data.entity.StreamEntity;
+import com.jiangdg.usbcamera.data.entity.ViewerEntity;
 import com.jiangdg.usbcamera.data.local.UserPreference;
 import com.jiangdg.usbcamera.data.network.RetrofitClient;
 import com.jiangdg.usbcamera.utils.AgoraVideoRender;
@@ -107,6 +109,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -213,6 +217,9 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
     public ImageButton btnLogout;
     @BindView(R.id.btnLogout2)
     public ImageButton btnLogout2;
+
+    @BindView(R.id.streamStatus)
+    public  TextView streamStatusView;
     private boolean isRequest;
     private boolean isPreview;
 
@@ -240,6 +247,8 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
     private int remoteUid;
     private int mPreviousType;
     private  Uri imageUri;
+    private String userId = "";
+    private int userState = 0;
 
     private PowerManager.WakeLock wakeLock;
     private VideoInputServiceConnection mServiceConnection;
@@ -262,6 +271,10 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
 
     private String mChannelLocal = "";
     private String mTokenLocal = "";
+    private  float currentRotation = 0;
+    private Boolean isMicOn = true;
+    private  Boolean isVibreateOn = false;
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -279,28 +292,25 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
         userName = UserPreference.getUserName(this);
         appCertificate = UserPreference.getAppCertId(this);
         appId = UserPreference.getUserAppId(this);
-
+        userId = getIntent().getStringExtra("userId");
         Log.e("userName", "-> "+ userName);
         String viewerDeviceId = UserPreference.getUserDeviceId(this);
 
-        db.collection("users").document(userName).update("viewerDeviceId",viewerDeviceId)
-                .addOnSuccessListener(new OnSuccessListener<Void>() {
-                    @Override
-                    public void onSuccess(Void unused) {
-
-                    }
-                });
 
 
-//        createToken();
         listenerRegistration =  db.collection("users")
                 .document(userName)
                 .addSnapshotListener(new EventListener<DocumentSnapshot>() {
                     @Override
                     public void onEvent(@Nullable DocumentSnapshot snapshot,
                                         @Nullable FirebaseFirestoreException e) {
+                        if (listenerRegistration != null) {
+                            listenerRegistration.remove();
+                        }
                         if (e != null) {
                             Log.w(TAG, "Listen failed.", e);
+                            forceViewerLogout();
+
                             return;
                         }
                         Log.e("Linh","listenerRegistration ->" + userName);
@@ -309,7 +319,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
                             Log.d(TAG, "Current data: " + snapshot.getData());
 //                            appId = snapshot.getString("appID");
 //                            appCertificate = snapshot.getString("appCertificate");
-
+                            /*
                             if (snapshot.contains("viewerDeviceChanged")) {
                                 Boolean forceLogout = snapshot.getBoolean("viewerDeviceChanged");
 
@@ -318,13 +328,25 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
                                     return;
                                 }
                             }
+
+                             */
                             initAgora();
                             mToken = snapshot.getString("token");
                             mChannel = snapshot.getString("channel");
+                            getViewerToken(userId);
+/*
+                            if (mChannel == null || mChannel.isEmpty()) {
+                                Alert.showAlert(USBCameraActivity.this, "Nguồn phát video chưa được bật");
+
+                            } else {
+                                getViewerToken(userId);
+                            }
+
+ */
 
 //                            if (mToken != null && mChannel != null) {
 //                                joinChannel();
-                                connect();
+                               // connect();
 //                                createToken();
 
 //                            }
@@ -333,6 +355,9 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
 
                         } else {
                             Log.d(TAG, "Current data: null");
+                            Alert.showAlert(USBCameraActivity.this, "Nguồn phát video chưa được bật");
+
+//                            forceViewerLogout();
 //                            getStreamListForDiffViewer();
 //                            Alert.showAlert(USBCameraActivity.this, "Không thể kết nối");
 
@@ -349,6 +374,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
                             Log.w(TAG, "Listen failed.", e);
                             return;
                         }
+                        Log.e("Linh","listenerRegistrationStream ->" + userName);
 
                         if (snapshot != null && snapshot.exists()) {
                             Log.d(TAG, "Current data: " + snapshot.getData());
@@ -372,7 +398,17 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
                                     mSeekBrightness.setProgress(brightness.intValue());
 
                                 }
+                            if (userState == 7 ) {
+                                runOnUiThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        //joinChannel();
+                                        getViewerToken(userId);
 
+                                    }
+                                });
+
+                            }
 //                            }
                         } else {
                             Log.d(TAG, "Current data: null");
@@ -442,6 +478,76 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
 
         getStreamList();
 
+
+    }
+
+    private void createViewerToken(String channelName) {
+        String token = UserPreference.getUserToken(this);
+        RetrofitClient.getInstance().setToken(token);
+
+        RoomRequest roomRequest = new RoomRequest(userName,"address",appId,appCertificate,channelName);
+        Call<RoomEntity> call = RetrofitClient.getInstance().getApi().createRoomNew(roomRequest);
+        call.enqueue(new Callback<RoomEntity>() {
+            @Override
+            public void onResponse(Call<RoomEntity> call, Response<RoomEntity> response) {
+                Log.e("USBCameraActivity","get channel token for viewwer: " + response.toString());
+                RoomEntity res = response.body();
+                if (res == null) {
+                    Alert.showAlert(USBCameraActivity.this, "Lỗi kết nối");
+                    return;
+                }
+                String token = res.getToken();
+//                mForceNewSteam = false;
+                if (!TextUtils.isEmpty(token)) {
+                    mChannel = res.getChannelID();
+                    mToken = res.getToken();
+                    connect();
+                } else  {
+                    Alert.showAlert(USBCameraActivity.this, "Lỗi kết nối");
+                }
+            }
+
+            @Override
+            public void onFailure(Call<RoomEntity> call, Throwable t) {
+
+                Alert.showAlert(USBCameraActivity.this, "Không thể kết nối");
+
+            }
+        });
+
+    }
+    private void getViewerToken(String userid) {
+        String token = UserPreference.getUserToken(this);
+        RetrofitClient.getInstance().setToken(token);
+
+        Call<ViewerEntity> call = RetrofitClient.getInstance().getApi().getViewerToken(userid);
+        call.enqueue(new Callback<ViewerEntity>() {
+            @Override
+            public void onResponse(Call<ViewerEntity> call, Response<ViewerEntity> response) {
+                Log.e("USBCameraActivity","get channel token for viewwer: " + response.toString());
+                ViewerEntity res = response.body();
+                if (res == null) {
+                    Alert.showAlert(USBCameraActivity.this, "Lỗi kết nối");
+                    return;
+                }
+                String token = res.getToken();
+//                mForceNewSteam = false;
+                if (!TextUtils.isEmpty(token)) {
+                    mChannel = res.getChannelName();
+                    mToken = res.getToken();
+                    connect();
+                } else  {
+                    Alert.showAlert(USBCameraActivity.this, "Lỗi kết nối");
+                }
+            }
+
+            @Override
+            public void onFailure(Call<ViewerEntity> call, Throwable t) {
+
+                Alert.showAlert(USBCameraActivity.this, "Không thể kết nối");
+
+            }
+        });
 
     }
 
@@ -571,6 +677,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
                                 }
 
                             }
+
                         } else {
                             Log.d(TAG, "Current data: null");
                         }
@@ -614,6 +721,26 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
 
         joinChannel();
     }
+    private String generateDeviceIdentifier() {
+        String uniqueDevicePseudoID = "35" +
+                Build.BOARD.length() % 10 +
+                Build.BRAND.length() % 10 +
+                Build.DEVICE.length() % 10 +
+                Build.DISPLAY.length() % 10 +
+                Build.HOST.length() % 10 +
+                Build.ID.length() % 10 +
+                Build.MANUFACTURER.length() % 10 +
+                Build.MODEL.length() % 10 +
+                Build.PRODUCT.length() % 10 +
+                Build.TAGS.length() % 10 +
+                Build.TYPE.length() % 10 +
+                Build.USER.length() % 10;
+
+        String serial = Build.getRadioVersion();
+        String uuid = new UUID(uniqueDevicePseudoID.hashCode(), serial.hashCode()).toString();
+        Log.e("DeviceIdentifier ", "\nDeviceIdentifier uuid is : " + uuid);
+        return uuid;
+    }
 
 //    @Override
 //    public void onConfigurationChanged(@NonNull Configuration newConfig) {
@@ -639,7 +766,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
     private void initView() {
         setSupportActionBar(mToolbar);
 //        getSupportActionBar().setTitle();
-        getSupportActionBar().setTitle("Xin chào " + userName);
+        getSupportActionBar().setTitle("" + userName);
 //        if (ENGINE.isSpeakerphoneEnabled()) {
 //            btnSpeaker.setImageDrawable(getDrawable(R.drawable.baseline_volume_up_24));
 //            btnSpeaker2.setImageDrawable(getDrawable(R.drawable.baseline_volume_up_24));
@@ -670,6 +797,17 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
 
             @Override
             public void onClick(View v) {
+                Boolean test = true;
+                currentRotation = currentRotation + 90;
+                if (currentRotation == 360) {
+                    currentRotation = 0;
+                }
+                remoteSurfaceView.setRotation(currentRotation);
+
+                if (test) {
+                    return;
+                }
+
                 int orientation = getResources().getConfiguration().orientation;
                 if (orientation == Configuration.ORIENTATION_PORTRAIT) {
                     // code for portrait mode
@@ -702,52 +840,15 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
         btnLogout.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                new AlertDialog.Builder(USBCameraActivity.this)
-                        .setTitle("Thoát")
-                        .setMessage("Bạn muốn đăng xuất tài khoản " + userName + "?")
-                        .setIcon(android.R.drawable.ic_dialog_alert)
-                        .setPositiveButton(android.R.string.yes, new DialogInterface.OnClickListener() {
 
-                            public void onClick(DialogInterface dialog, int whichButton) {
-                                ENGINE.leaveChannel();
-                                UserPreference.setUserMode(USBCameraActivity.this,"");
-//                                UserPreference.setUserName(USBCameraActivity.this,"");
-                                UserPreference.setUserToken(USBCameraActivity.this,"");
-//                                UserPreference.clear(USBCameraActivity.this);
-//                                Intent i = new Intent(USBCameraActivity.this, LoginActivity.class);
-//                                startActivity(i);
-                                USBCameraActivity.this.finishAndRemoveTask();
+                openSettings();
 
-//                                Toast.makeText(MainActivity.this, "Yaay", Toast.LENGTH_SHORT).show();
-                            }})
-                        .setNegativeButton(android.R.string.no, null).show();
             }
         });
         btnLogout2.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                new AlertDialog.Builder(USBCameraActivity.this)
-                        .setTitle("Thoát")
-                        .setMessage("Bạn muốn đăng xuất tài khoản " + userName + "?")
-                        .setIcon(android.R.drawable.ic_dialog_alert)
-                        .setPositiveButton(android.R.string.yes, new DialogInterface.OnClickListener() {
-
-                            public void onClick(DialogInterface dialog, int whichButton) {
-                                ENGINE.leaveChannel();
-                                UserPreference.setUserMode(USBCameraActivity.this,"");
-                                UserPreference.setUserToken(USBCameraActivity.this,"");
-
-//                                UserPreference.setUserName(USBCameraActivity.this,"");
-//                                UserPreference.clear(USBCameraActivity.this);
-//                                Intent i = new Intent(USBCameraActivity.this, LoginActivity.class);
-//                                startActivity(i);
-//                                USBCameraActivity.this.finish();
-                                USBCameraActivity.this.finishAndRemoveTask();
-
-
-//                                Toast.makeText(MainActivity.this, "Yaay", Toast.LENGTH_SHORT).show();
-                            }})
-                        .setNegativeButton(android.R.string.no, null).show();
+              openSettings();
             }
         });
 
@@ -937,6 +1038,71 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
         });
 
     }
+
+    private  void openSettings() {
+        SettingDialogFragment dialogFragment = new SettingDialogFragment();
+        dialogFragment.setMicOn(isMicOn);
+        dialogFragment.setVibrateOn(isVibreateOn);
+        dialogFragment.setCallback(new SettingDialogInterface() {
+            @Override
+            public void onSettingMic(boolean enable) {
+                isMicOn = enable;
+                if (enable) {
+                    ENGINE.enableAudio();
+                    ENGINE.setDefaultAudioRoutetoSpeakerphone(true);
+                    ENGINE.setEnableSpeakerphone(true);
+                } else {
+                    ENGINE.disableAudio();
+                    ENGINE.setDefaultAudioRoutetoSpeakerphone(false);
+                    ENGINE.setEnableSpeakerphone(false);
+
+                }
+
+            }
+
+            @Override
+            public void onSettingVibrate(boolean enable) {
+                isVibreateOn = enable;
+                if (enable) {
+                    btnVibrate3.setVisibility(View.VISIBLE);
+                    btnVibrate4.setVisibility(View.VISIBLE);
+                } else {
+                    btnVibrate3.setVisibility(View.GONE);
+                    btnVibrate4.setVisibility(View.GONE);
+                }
+
+            }
+
+            @Override
+            public void onSettingLogout() {
+                dialogFragment.dismiss();
+                doLogout();
+
+            }
+        });
+        dialogFragment.show(getSupportFragmentManager(),SettingDialogFragment.Companion.getTAG());
+//                                confirmViewerLoginFragment.show(getSupportFragmentManager(), CameraConfirmationDialogFragment.TAG);
+
+    }
+    private void doLogout() {
+        new AlertDialog.Builder(USBCameraActivity.this)
+                .setTitle("Thoát")
+                .setMessage("Bạn muốn đăng xuất tài khoản " + userName + "?")
+                .setIcon(android.R.drawable.ic_dialog_alert)
+                .setPositiveButton(android.R.string.yes, new DialogInterface.OnClickListener() {
+
+                    public void onClick(DialogInterface dialog, int whichButton) {
+                        ENGINE.leaveChannel();
+                        UserPreference.setUserMode(USBCameraActivity.this,"");
+                        UserPreference.setUserToken(USBCameraActivity.this,"");
+                        USBCameraActivity.this.finishAffinity();
+
+//                        USBCameraActivity.this.finishAndRemoveTask();
+
+                    }})
+                .setNegativeButton(android.R.string.no, null).show();
+    }
+
     private void updateSpeaker() {
         ENGINE.setEnableSpeakerphone(!ENGINE.isSpeakerphoneEnabled());
         if (ENGINE.isSpeakerphoneEnabled()) {
@@ -1306,6 +1472,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
     @Override
     protected void onStop() {
         super.onStop();
+
         // step.3 unregister USB event broadcast
         if (mCameraHelper != null) {
             mCameraHelper.unregisterUSB();
@@ -1317,7 +1484,6 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
         super.onDestroy();
         if (wakeLock != null)
             wakeLock.release();
-
         if (listenerRegistration != null) {
             listenerRegistration.remove();
             listenerRegistration = null;
@@ -1326,6 +1492,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
             listenerRegistrationStream.remove();
             listenerRegistrationStream = null;
         }
+
 
         FileUtils.releaseFile();
         // step.4 release uvc camera resources
@@ -1381,7 +1548,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
             ex.printStackTrace();
         }
 
-        ENGINE.setDefaultAudioRoutetoSpeakerphone(false);
+        ENGINE.setDefaultAudioRoutetoSpeakerphone(true);
         ENGINE.muteAllRemoteVideoStreams(true);
         ENGINE.muteAllRemoteAudioStreams(true);
         ENGINE.setChannelProfile(Constants.CHANNEL_PROFILE_COMMUNICATION);
@@ -1394,6 +1561,9 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
 
 
         ENGINE.enableVideo();
+        ENGINE.enableAudio();
+        ENGINE.enableLocalVideo(false);
+        ENGINE.enableLocalAudio(false);
         ENGINE.setVideoEncoderConfiguration(new VideoEncoderConfiguration(
                 ((MyApplication) this.getApplication()).getGlobalSettings().getVideoEncodingDimensionObject(),
                 VideoEncoderConfiguration.FRAME_RATE.valueOf(((MyApplication) this.getApplication()).getGlobalSettings().getVideoEncodingFrameRate()),
@@ -1401,8 +1571,9 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
                 VideoEncoderConfiguration.ORIENTATION_MODE.valueOf(((MyApplication) this.getApplication()).getGlobalSettings().getVideoEncodingOrientation())
         ));
         /**Set up to play remote sound with receiver*/
-        ENGINE.setDefaultAudioRoutetoSpeakerphone(false);
-        ENGINE.setEnableSpeakerphone(false);
+        ENGINE.setDefaultAudioRoutetoSpeakerphone(true);
+        ENGINE.setEnableSpeakerphone(true);
+
 //        ENGINE.setVideoSource(new AgoraDefaultSource());
 //        engine.setVideoSource(new AgoraDefaultSource());
 
@@ -1413,7 +1584,9 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
         ChannelMediaOptions option = new ChannelMediaOptions();
         option.autoSubscribeAudio = true;
         option.autoSubscribeVideo = true;
-        int res = ENGINE.joinChannel(accessToken, mChannel, "Extra Optional Data", 0, option);
+        String deviceId = generateDeviceIdentifier();
+        int randomInt = (int)(Math.random() * 101);
+        int res = ENGINE.joinChannel(accessToken, mChannel, "Extra Optional Data", randomInt, option);
         if (res != 0) {
             showAlert(RtcEngine.getErrorDescription(Math.abs(res)));
             return;
@@ -1463,7 +1636,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
     @Override
     public void onFrameAvailable(SurfaceTexture surfaceTexture) {
 
-
+        streamStatusView.setVisibility(View.GONE);
     }
 
     private final IRtcEngineEventHandler iRtcEngineEventHandler = new IRtcEngineEventHandler() {
@@ -1502,7 +1675,23 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
 
         @Override
         public void onRemoteVideoStateChanged(int uid, int state, int reason, int elapsed) {
-            Log.i(TAG, "onRemoteVideoStateChanged->" + uid);
+            Log.i(TAG, "onRemoteVideoStateChanged->" + reason);
+            userState = reason;
+
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (reason == 7){
+                        streamStatusView.setVisibility(View.VISIBLE);
+                    } else {
+                        streamStatusView.setVisibility(View.GONE);
+
+                    }
+
+                }
+            });
+
+
             super.onRemoteVideoStateChanged(uid, state, reason, elapsed);
 //                        ENGINE.setupRemoteVideo(new VideoCanvas(remoteSurfaceView, RENDER_MODE_FIT, remoteUid));
 
@@ -1518,7 +1707,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
             Log.i(TAG, "onUserJoined->" + uid);
             remoteUid = uid;
 
-            showLongToast(String.format("user %s joined!", userName));
+           // showLongToast(String.format("user %s joined!", userName));
             ENGINE.setupRemoteVideo(new VideoCanvas(remoteSurfaceView, RENDER_MODE_FIT, remoteUid));
 
         }
@@ -1526,6 +1715,8 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
         @Override
         public void onUserOffline(int uid, int reason) {
             Log.i(TAG, String.format("user %d offline! reason:%d", uid, reason));
+//            ENGINE.setupRemoteVideo(new VideoCanvas(remoteSurfaceView, RENDER_MODE_FIT, remoteUid));
+
 
         }
     };
@@ -1649,7 +1840,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
         }
 
         fl_local.addView(remoteSurfaceView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         if (remoteUid != 0) {
             ENGINE.setupRemoteVideo(new VideoCanvas(remoteSurfaceView, RENDER_MODE_FIT, remoteUid));
 //            AgoraMediaPlayerKit agoraMediaPlayerKit = new AgoraMediaPlayerKit(this);

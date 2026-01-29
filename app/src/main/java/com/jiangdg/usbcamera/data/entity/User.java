@@ -5,6 +5,7 @@ public class User {
     public String email;
     public String fullName;
     public String role;
+    public String status;
 
     public String getId() {
         return id;
@@ -36,5 +37,13 @@ public class User {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
     }
 }

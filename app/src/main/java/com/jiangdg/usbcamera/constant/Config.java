@@ -9,4 +9,8 @@ public class Config {
 
     public static final String GET_CHANNEL = "v1/streams/getStreamChannel";
 
+    public static final String CREATE_ROOM_NEW = "v1/streams/createStreamNew";
+    public static final String GET_VIEWER_TOKEN = "v1/streams/viewer/{userid}/view";
+
+
 }

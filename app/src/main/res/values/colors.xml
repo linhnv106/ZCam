@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#37474F</color>
+    <color name="colorPrimary">#607D8B</color>
     <color name="colorPrimaryDark">#263238</color>
     <color name="colorAccent">#FF9100</color>
     <color name="colorBlack">#000000</color>
     <color name="colorWhite">#FFFFFF</color>
     <color name="title">#009CA0</color>
-    <color name="colorGradientStart">#ffaf7b</color>
-    <color name="colorGradientCenter">#d76d77</color>
-    <color name="colorGradientEnd">#3a1c71</color>
+    <color name="colorGradientStart">#08203e</color>
+    <color name="colorGradientCenter">#557c93</color>
+    <color name="colorGradientEnd">#557c93</color>
+    <!-- res/values/colors.xml -->
+    <color name="dpad_outer">#5E7781</color>
+    <color name="dpad_center">#9FB2BA</color>
+    <color name="dpad_divider">#FFFFFF</color>
+    <color name="dpad_icon">#FFFFFF</color>
+
 </resources>

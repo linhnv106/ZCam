@@ -25,6 +25,8 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.EventListener;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
+import com.google.firebase.firestore.FirebaseFirestoreSettings;
+import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.installations.FirebaseInstallations;
 import com.jiangdg.usbcamera.data.body.LoginRequest;
 import com.jiangdg.usbcamera.data.entity.LoginEntity;
@@ -63,13 +65,27 @@ public class LoginActivity extends AppCompatActivity {
 
     private String deviceInstallId = "";
     private int cameraFormat = 1;
+    ListenerRegistration listenerRegistration;
+    ListenerRegistration listenerConfigRegistration;
+
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         db = FirebaseFirestore.getInstance();
+        FirebaseFirestoreSettings settings = new FirebaseFirestoreSettings.Builder()
+                .setPersistenceEnabled(false) // Disable disk persistence
+                .build();
+        db.setFirestoreSettings(settings);
         setContentView(R.layout.activity_login);
         ButterKnife.bind(this);
         Boolean isForceLogout = UserPreference.getForceLogoutMode(this);
+        String mode = UserPreference.getUserMode(this);
+
+        if (mode.equalsIgnoreCase("stream")) {
+            streamCheckBox.setChecked(true);
+        } else  if (mode.equalsIgnoreCase("view")) {
+            viewerCheckBox.setChecked(true);
+        }
 
         checkAppConfig();
         if ( isForceLogout) {
@@ -80,37 +96,11 @@ public class LoginActivity extends AppCompatActivity {
 
         }
 
-//        String userName = UserPreference.getUserName(this);
-//        if (!TextUtils.isEmpty(userName)) {
-//            Intent i = new Intent(LoginActivity.this, USBCameraActivity.class);
-//            startActivity(i);
-//            LoginActivity.this.finish();
-//        } else {
-//            ActivityCompat.requestPermissions(this,
-//                    SplashActivity.REQUIRED_PERMISSION_LIST,
-//                    1);
-//        }
 
-//        Log.e("deviceid:", generateDeviceIdentifier());
 
         deviceInstallId = generateDeviceIdentifier();
 
-/*
-        FirebaseInstallations.getInstance().getId()
-                .addOnCompleteListener(new OnCompleteListener<String>() {
-                    @Override
-                    public void onComplete(@NonNull Task<String> task) {
-                        if (task.isSuccessful()) {
-                            Log.d("Installations", "Installation ID: " + task.getResult());
-//                            UserPreference.setUserDeviceId(LoginActivity.this, task.getResult());
-                            deviceInstallId = task.getResult();
-                        } else {
-                            Log.e("Installations", "Unable to get Installation ID");
-                        }
-                    }
-                });
 
- */
 
         mUserName.setText("");
 
@@ -119,7 +109,9 @@ public class LoginActivity extends AppCompatActivity {
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                 if (isChecked){
                     viewerCheckBox.setChecked(false);
-
+                    cameraFormat = 1;
+                    UserPreference.setUserCameraMode(LoginActivity.this,cameraFormat);
+                    /*
                     CameraConfirmationDialogFragment cameraConfirmationDialogFragment = new CameraConfirmationDialogFragment();
                     cameraConfirmationDialogFragment.callback = new CameraConfirmationDialogFragmentCallBack() {
                         @Override
@@ -130,6 +122,8 @@ public class LoginActivity extends AppCompatActivity {
                         }
                     };
                     cameraConfirmationDialogFragment.show(getSupportFragmentManager(), CameraConfirmationDialogFragment.TAG);
+
+                     */
 
 
                 }
@@ -161,30 +155,8 @@ public class LoginActivity extends AppCompatActivity {
         if (userName!= null && !mode.isEmpty() && !token.isEmpty()) {
             mUserName.setText(userName);
             if (mode!= null) {
-                if (mode.equalsIgnoreCase("stream")) {
-                    streamCheckBox.setChecked(true);
-                } else  if (mode.equalsIgnoreCase("view")) {
-                    viewerCheckBox.setChecked(true);
-                }
-//                loginSuccess(savedUserName);
+                autoLogin();
 
-                if (streamCheckBox.isChecked()) {
-                    UserPreference.setUserMode(this, "stream");
-                    Intent i = new Intent(LoginActivity.this, StreamActivity.class);
-                    i.putExtra("account",userName);
-
-                    startActivity(i);
-                    LoginActivity.this.finish();
-                } else  if (viewerCheckBox.isChecked()) {
-                    UserPreference.setUserMode(this, "view");
-
-                    Intent i = new Intent(LoginActivity.this, USBCameraActivity.class);
-                    i.putExtra("account",userName);
-                    startActivity(i);
-                    LoginActivity.this.finish();
-                } else {
-                    Alert.showAlert(LoginActivity.this, "Đăng nhập không thành công");
-                }
             }
         }
     }
@@ -313,6 +285,40 @@ public class LoginActivity extends AppCompatActivity {
         });
 
     }
+    private void autoLogin() {
+        String userName = mUserName.getText().toString();
+        String password = mPassword.getText().toString();
+        if (userName.isEmpty() || password.isEmpty()) {
+            return;
+        }
+        if (streamCheckBox.isChecked()) {
+            userName = userName + "@streamer.com";
+        } else if (viewerCheckBox.isChecked()){
+            userName = userName + "@viewer.com";
+        }
+        Call<LoginEntity> call = RetrofitClient.getInstance().getApi()
+                .login(new LoginRequest(userName, password));
+        String finalUserName = userName;
+        call.enqueue(new Callback<LoginEntity>() {
+            @Override
+            public void onResponse(Call<LoginEntity> call, Response<LoginEntity> response) {
+
+                LoginEntity entity = response.body();
+                if (entity != null) {
+                    loginSuccess(entity);
+                } else {
+                    Alert.showAlert(LoginActivity.this, "Đăng nhập không thành công");
+
+                }
+            }
+
+            @Override
+            public void onFailure(Call<LoginEntity> call, Throwable t) {
+                Alert.showAlert(LoginActivity.this, "Đăng nhập không thành công");
+            }
+        });
+    }
+
     private void offlineLogin(String userName, String password) {
         String account = userName.replace("@streamer.com","").replace("@viewer.com","");
         db.collection("users")
@@ -348,13 +354,27 @@ public class LoginActivity extends AppCompatActivity {
 
     private  void checkDeviceId(String userName) {
         db = FirebaseFirestore.getInstance();
+        db.clearPersistence();
 
-        db.collection("users")
+
+       listenerRegistration = db.collection("users")
                 .document(userName)
                 .addSnapshotListener(new EventListener<DocumentSnapshot>() {
                     @Override
                     public void onEvent(@Nullable DocumentSnapshot snapshot,
                                         @Nullable FirebaseFirestoreException e) {
+                        if(snapshot.getMetadata().isFromCache()) {
+                            String password = mPassword.getText().toString();
+                            UserPreference.setUserName(LoginActivity.this, userName);
+                            UserPreference.setUserPassword(LoginActivity.this, userName, password);
+                            UserPreference.setUserMode(LoginActivity.this, "stream");
+
+                            addAccountStreamer(userName,password);
+                            return;
+                        }
+                        if (listenerRegistration != null) {
+                            listenerRegistration.remove();
+                        }
                         if (e != null) {
                             Log.w(TAG, "Listen failed.", e);
                             return;
@@ -397,11 +417,8 @@ public class LoginActivity extends AppCompatActivity {
                             UserPreference.setUserPassword(LoginActivity.this, userName, password);
                             UserPreference.setUserMode(LoginActivity.this, "stream");
 
-                            addAccount(userName,password);
-                            Intent i = new Intent(LoginActivity.this, StreamActivity.class);
-                            i.putExtra("account",userName);
-                            startActivity(i);
-                            LoginActivity.this.finish();
+                            addAccountStreamer(userName,password);
+
 
                         }
                     }
@@ -411,12 +428,15 @@ public class LoginActivity extends AppCompatActivity {
     private  void checkAppConfig() {
         db = FirebaseFirestore.getInstance();
 
-        db.collection("config")
+        listenerConfigRegistration = db.collection("config")
                 .document("agora")
                 .addSnapshotListener(new EventListener<DocumentSnapshot>() {
                     @Override
                     public void onEvent(@Nullable DocumentSnapshot snapshot,
                                         @Nullable FirebaseFirestoreException e) {
+                        if (listenerConfigRegistration != null) {
+                            listenerConfigRegistration.remove();
+                        }
                         if (e != null) {
                             Log.w(TAG, "Listen failed.", e);
                             return;
@@ -436,15 +456,18 @@ public class LoginActivity extends AppCompatActivity {
                 });
     }
 
-    private  void checkViewerDeviceId(String userName) {
+    private  void checkViewerDeviceId(String userName, LoginEntity entity) {
         db = FirebaseFirestore.getInstance();
 
-        db.collection("users")
+        listenerRegistration = db.collection("users")
                 .document(userName)
                 .addSnapshotListener(new EventListener<DocumentSnapshot>() {
                     @Override
                     public void onEvent(@Nullable DocumentSnapshot snapshot,
                                         @Nullable FirebaseFirestoreException e) {
+                        if (listenerRegistration != null) {
+                            listenerRegistration.remove();
+                        }
                         if (e != null) {
                             Log.w(TAG, "Listen failed.", e);
                             return;
@@ -455,7 +478,7 @@ public class LoginActivity extends AppCompatActivity {
                             String deviceId = snapshot.getString("viewerDeviceId");
                             String appId = snapshot.getString("appID");
 
-                            if (deviceId == null || deviceId.isEmpty() || (deviceInstallId != null && deviceInstallId.equalsIgnoreCase(deviceId)) ) {
+//                            if (deviceId == null || deviceId.isEmpty() || (deviceInstallId != null && deviceInstallId.equalsIgnoreCase(deviceId)) ) {
                                 UserPreference.setUserMode(LoginActivity.this, "view");
                                 UserPreference.setUserName(LoginActivity.this, userName);
                                 UserPreference.setUserDeviceId(LoginActivity.this, deviceInstallId);
@@ -463,26 +486,27 @@ public class LoginActivity extends AppCompatActivity {
                                 UserPreference.setUserPassword(LoginActivity.this, userName, password);
                                 Intent i = new Intent(LoginActivity.this, USBCameraActivity.class);
                                 i.putExtra("account",userName);
+                                i.putExtra("userId",entity.getUser().id);
                                 startActivity(i);
                                 LoginActivity.this.finish();
-                            } else {
-//                                Alert.showAlert(LoginActivity.this, "Tài khoản đã đăng nhập ở thiết bị khác!");
-                                UserPreference.setUserDeviceId(LoginActivity.this, deviceInstallId);
-
-                                ConfirmViewerLoginFragment confirmViewerLoginFragment = new ConfirmViewerLoginFragment();
-                                confirmViewerLoginFragment.callback = new ConfirmViewerLoginFragmentCallBack() {
-                                    @Override
-                                    public void onConfirmViewerLogin(Boolean confirm) {
-                                        if (confirm){
-                                            confirmViewerLogin(userName);
-                                        }
-                                    }
-
-
-                                };
-                                confirmViewerLoginFragment.show(getSupportFragmentManager(), CameraConfirmationDialogFragment.TAG);
-
-                            }
+//                            } else {
+////                                Alert.showAlert(LoginActivity.this, "Tài khoản đã đăng nhập ở thiết bị khác!");
+//                                UserPreference.setUserDeviceId(LoginActivity.this, deviceInstallId);
+//
+//                                ConfirmViewerLoginFragment confirmViewerLoginFragment = new ConfirmViewerLoginFragment();
+//                                confirmViewerLoginFragment.callback = new ConfirmViewerLoginFragmentCallBack() {
+//                                    @Override
+//                                    public void onConfirmViewerLogin(Boolean confirm) {
+//                                        if (confirm){
+//                                            confirmViewerLogin(userName);
+//                                        }
+//                                    }
+//
+//
+//                                };
+//                                confirmViewerLoginFragment.show(getSupportFragmentManager(), CameraConfirmationDialogFragment.TAG);
+//
+//                            }
 
                         } else {
                             Log.d(TAG, "Current data: null");
@@ -495,6 +519,8 @@ public class LoginActivity extends AppCompatActivity {
 
                             Intent i = new Intent(LoginActivity.this, USBCameraActivity.class);
                             i.putExtra("account",userName);
+                            i.putExtra("userId",entity.getUser().id);
+
                             startActivity(i);
                             LoginActivity.this.finish();
 
@@ -525,6 +551,11 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void loginSuccess(LoginEntity loginEntity) {
+        if (!loginEntity.user.getStatus().equalsIgnoreCase("Active")){
+            Alert.showAlert(LoginActivity.this, "Tài khoản đã hết hạn. Vui lòng liên hệ gia hạn!");
+
+            return;
+        }
 
         UserPreference.setUserToken(this, loginEntity.token);
 
@@ -533,7 +564,18 @@ public class LoginActivity extends AppCompatActivity {
         if (streamCheckBox.isChecked()) {
            checkDeviceId(userName);
         } else  if (viewerCheckBox.isChecked()) {
-            checkViewerDeviceId(userName);
+            checkViewerDeviceId(userName,loginEntity);
+
+//            UserPreference.setUserMode(LoginActivity.this, "view");
+//            UserPreference.setUserName(LoginActivity.this, userName);
+//            UserPreference.setUserDeviceId(LoginActivity.this, deviceInstallId);
+//            String password = mPassword.getText().toString();
+//            UserPreference.setUserPassword(LoginActivity.this, userName, password);
+//            Intent i = new Intent(LoginActivity.this, USBCameraActivity.class);
+//            i.putExtra("account",userName);
+//            startActivity(i);
+//            LoginActivity.this.finish();
+
 
         } else {
             Alert.showAlert(LoginActivity.this, "Đăng nhập không thành công");
@@ -599,16 +641,47 @@ public class LoginActivity extends AppCompatActivity {
         city.put("appCertificate", "389ccbea852f43039ea9a13e7e9df35c");
 
 
-//        String userName = "tkd"+ i ;
-//        if (i < 10) {
-//            userName = "tkd0"+ i;
-//        }
+
         db.collection("users").document(userName)
                 .set(city)
                 .addOnSuccessListener(new OnSuccessListener<Void>() {
                     @Override
                     public void onSuccess(Void aVoid) {
                         Log.d(TAG, "DocumentSnapshot successfully written!");
+                    }
+                })
+                .addOnFailureListener(new OnFailureListener() {
+                    @Override
+                    public void onFailure(@NonNull Exception e) {
+                        Log.w(TAG, "Error writing document", e);
+                    }
+                });
+    }
+
+    private void addAccountStreamer(String userName, String pwd) {
+        if (userName.isEmpty() || pwd.isEmpty()) {
+            return;
+        }
+        db = FirebaseFirestore.getInstance();
+
+        Map<String, Object> city = new HashMap<>();
+        city.put("appID", "e0fd6291f7824f87bad4fafd75c0170c");
+        city.put("password", pwd);
+        city.put("appCertificate", "389ccbea852f43039ea9a13e7e9df35c");
+
+
+
+        db.collection("users").document(userName)
+                .set(city)
+                .addOnSuccessListener(new OnSuccessListener<Void>() {
+                    @Override
+                    public void onSuccess(Void aVoid) {
+                        Log.d(TAG, "DocumentSnapshot successfully written!");
+                        Intent i = new Intent(LoginActivity.this, StreamActivity.class);
+                        i.putExtra("account",userName);
+                        startActivity(i);
+                        LoginActivity.this.finish();
+
                     }
                 })
                 .addOnFailureListener(new OnFailureListener() {

@@ -63,7 +63,7 @@
                     android:layout_marginHorizontal="8dp"
                     android:background="@android:color/transparent"
                     android:foreground="?android:attr/selectableItemBackground"
-                    android:src="@drawable/baseline_logout_24"
+                    android:src="@drawable/settings_24dp"
 
                     />
             </LinearLayout>
@@ -85,11 +85,24 @@
                 android:layout_centerInParent="true"
                 android:layout_gravity="center" />
 
+
             <FrameLayout
                 android:id="@+id/fl_local"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:visibility="gone" />
+            <TextView
+                android:id="@+id/streamStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentTop="true"
+                android:layout_centerHorizontal="true"
+                android:layout_marginStart="@dimen/activity_horizontal_margin"
+                android:layout_marginTop="@dimen/activity_horizontal_margin"
+                android:layout_marginEnd="@dimen/activity_horizontal_margin"
+                android:layout_marginBottom="@dimen/activity_horizontal_margin"
+                android:text="No video input"
+                android:textColor="@color/YELLOW" />
             <TextView
                 android:id="@+id/batteryLevelText"
                 android:layout_width="wrap_content"
@@ -99,6 +112,7 @@
                 android:layout_margin="@dimen/activity_horizontal_margin"
                 android:textColor="@color/RED"
                 />
+
         </RelativeLayout>
 
 
@@ -154,17 +168,17 @@
                         android:orientation="horizontal"
                         android:visibility="visible">
 
-                        <TextView
-                            android:layout_width="70dp"
+                        <ImageButton
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:paddingTop="7dp"
-                            android:paddingBottom="7dp"
-                            android:text="Brightness"
-                            android:textColor="@color/colorWhite" />
+                            android:background="@drawable/brightness_4_24dp"
+                            android:layout_gravity="center_vertical"
+                            android:padding="7dp"
+                            />
 
                         <SeekBar
                             android:id="@+id/seekbar_brightness"
-                            android:layout_width="match_parent"
+                            android:layout_width="120dp"
                             android:layout_height="match_parent"
                             android:layout_weight="2" />
                     </LinearLayout>
@@ -177,20 +191,22 @@
                         android:layout_marginLeft="10dp"
                         android:layout_marginRight="10dp"
                         android:layout_marginBottom="10dp"
+                        android:layout_marginTop="10dp"
                         android:orientation="horizontal"
                         android:visibility="visible">
 
-                        <TextView
-                            android:layout_width="70dp"
+
+                        <ImageButton
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:paddingTop="7dp"
-                            android:paddingBottom="7dp"
-                            android:text="Contrast"
-                            android:textColor="@color/colorWhite" />
+                            android:background="@drawable/contrast_24dp"
+                            android:layout_gravity="center_vertical"
+                            android:padding="7dp"
+                            />
 
                         <SeekBar
                             android:id="@+id/seekbar_contrast"
-                            android:layout_width="match_parent"
+                            android:layout_width="120dp"
                             android:layout_height="match_parent"
                             android:layout_weight="2"
                             android:foreground="?android:attr/selectableItemBackground" />
@@ -203,7 +219,7 @@
                     android:layout_weight="1"
                     />
 
-                <LinearLayout
+                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:gravity="right"
@@ -225,9 +241,10 @@
                             android:layout_width="40dp"
                             android:layout_height="40dp"
                             android:layout_marginBottom="8dp"
-                            android:background="@drawable/baseline_edgesensor_low_24"
+                            android:background="@drawable/button_r3"
+                            android:text="R1"
+                            android:textStyle="bold"
                             android:foreground="?android:attr/selectableItemBackground"
-                            android:text="1"
                             android:padding="4dp"
                             android:textColor="@color/YELLOW"
                             android:textSize="12sp"
@@ -235,14 +252,16 @@
                             />
 
                         <Button
-                            android:id="@+id/btnVibrate2"
+                            android:id="@+id/btnVibrate3"
                             android:layout_width="40dp"
                             android:layout_height="40dp"
                             android:layout_marginTop="8dp"
-                            android:background="@drawable/baseline_edgesensor_low_24"
+                            android:background="@drawable/button_r3"
+                            android:text="R3"
+                            android:textStyle="bold"
                             android:foreground="?android:attr/selectableItemBackground"
-                            android:text="2"
                             android:padding="4dp"
+                            android:visibility="gone"
                             android:textColor="@color/YELLOW"
                             android:textSize="12sp"
 
@@ -261,14 +280,14 @@
                         >
 
                         <Button
-                            android:id="@+id/btnVibrate3"
+                            android:id="@+id/btnVibrate2"
                             android:layout_width="40dp"
                             android:layout_height="40dp"
                             android:layout_marginBottom="8dp"
-                            android:background="@drawable/baseline_edgesensor_low_24"
                             android:foreground="?android:attr/selectableItemBackground"
-                            android:text="3"
-                            android:padding="4dp"
+                            android:background="@drawable/button_r3"
+                            android:text="R2"
+                            android:textStyle="bold"                            android:padding="4dp"
                             android:textColor="@color/YELLOW"
                             android:textSize="12sp"
 
@@ -279,14 +298,17 @@
                             android:layout_width="40dp"
                             android:layout_height="40dp"
                             android:layout_marginTop="8dp"
-                            android:background="@drawable/baseline_edgesensor_low_24"
                             android:foreground="?android:attr/selectableItemBackground"
-                            android:text="4"
+                            android:background="@drawable/button_r3"
+                            android:text="R4"
+                            android:textStyle="bold"
                             android:padding="4dp"
+                            android:visibility="gone"
                             android:textColor="@color/YELLOW"
                             android:textSize="12sp" />
 
                     </LinearLayout>
+
 
                     <LinearLayout
                         android:id="@+id/llayout_action2"
@@ -320,6 +342,7 @@
 
 
                 </LinearLayout>
+
             </LinearLayout>
 
             <LinearLayout
@@ -356,7 +379,7 @@
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:layout_marginHorizontal="42dp"
-                        android:background="@drawable/baseline_photo_camera_24"
+                        android:background="@drawable/camera_24dp"
                         android:foreground="?android:attr/selectableItemBackground"
 
                         />
@@ -365,7 +388,7 @@
                         android:id="@+id/btnOrientation"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
-                        android:background="@drawable/baseline_screen_rotation_24"
+                        android:background="@drawable/mobile_rotate_24dp"
                         android:foreground="?android:attr/selectableItemBackground" />
 
                     <ImageButton

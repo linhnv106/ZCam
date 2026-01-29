@@ -60,4 +60,73 @@
             android:textAlignment="center"
             android:textColor="@color/WHITE" />
     </LinearLayout>
+    <!-- res/layout/view_dpad.xml -->
+    <FrameLayout
+        android:layout_width="260dp"
+        android:layout_height="260dp"
+        android:background="@drawable/dpad_circle">
+
+        <!-- DIAGONAL DIVIDERS -->
+        <View
+            android:layout_width="2dp"
+            android:layout_height="260dp"
+            android:layout_gravity="center"
+            android:background="@color/dpad_divider"
+            android:rotation="45"/>
+
+        <View
+            android:layout_width="2dp"
+            android:layout_height="260dp"
+            android:layout_gravity="center"
+            android:background="@color/dpad_divider"
+            android:rotation="-45"/>
+
+        <!-- UP -->
+        <ImageButton
+            android:id="@+id/btnUp"
+            android:layout_width="80dp"
+            android:layout_height="80dp"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="28dp"
+            android:background="@android:color/transparent"
+            android:src="@android:drawable/arrow_up_float"
+            android:tint="@color/dpad_icon"/>
+
+        <!-- DOWN -->
+        <ImageButton
+            android:id="@+id/btnDown"
+            android:layout_width="80dp"
+            android:layout_height="80dp"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="28dp"
+            android:background="@android:color/transparent"
+            android:src="@android:drawable/arrow_down_float"
+            android:tint="@color/dpad_icon"/>
+
+        <!-- LEFT -->
+        <ImageButton
+            android:id="@+id/btnLeft"
+            android:layout_width="80dp"
+            android:layout_height="80dp"
+            android:layout_gravity="center_vertical|start"
+            android:layout_marginStart="28dp"
+            android:background="@android:color/transparent"
+            android:src="@android:drawable/arrow_down_float"
+            android:tint="@color/dpad_icon"/>
+
+        <!-- RIGHT -->
+        <ImageButton
+            android:id="@+id/btnRight"
+            android:layout_width="80dp"
+            android:layout_height="80dp"
+            android:layout_gravity="center_vertical|end"
+            android:layout_marginEnd="28dp"
+            android:background="@android:color/transparent"
+            android:src="@android:drawable/arrow_up_float"
+            android:tint="@color/dpad_icon"/>
+
+    </FrameLayout>
+
+
+
 </LinearLayout>

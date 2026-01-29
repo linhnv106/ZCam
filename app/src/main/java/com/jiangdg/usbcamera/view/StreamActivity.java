@@ -72,6 +72,7 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.EventListener;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
+import com.google.firebase.firestore.FirebaseFirestoreSettings;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.jiangdg.usbcamera.UVCCameraHelper;
 import com.jiangdg.usbcamera.application.GlobalSettings;
@@ -256,6 +257,14 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         userName = getIntent().getStringExtra("account");
         userName = UserPreference.getUserName(this);
         FRAME_FORMAT = UserPreference.getUserCameraMode(this);
+        String mode = UserPreference.getUserMode(this);
+        String token = UserPreference.getUserToken(this);
+
+        if (!mode.equalsIgnoreCase("stream") || token.isEmpty()) {
+            finish();
+            return;
+        }
+        //FRAME_FORMAT = 0;
 
         initView();
         flashLight = new FlashLight(this);
@@ -263,7 +272,10 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         mForceNewSteam = true;
         createdTime = 0L;
 
+
         db = FirebaseFirestore.getInstance();
+
+
         appId = UserPreference.getUserAppId(this);
         appCertificate = UserPreference.getAppCertId(this);
 
@@ -300,6 +312,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                             mTokenLocal = snapshot.getString("token");
                             Boolean hasCreatedTime = snapshot.contains("createdTime");
                             Boolean validChannelExist = false;
+                            /*
                             if (hasCreatedTime) {
                                 createdTime = snapshot.getLong("createdTime");
                                 Long currentTime = Calendar.getInstance().getTimeInMillis();
@@ -319,15 +332,21 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                             }
 
 
-
-//                            if (mToken.isEmpty() && mChannel.isEmpty()) {
-                                createdTime = 0L;
+    */
+                            if (mChannelLocal== null || mChannelLocal.isEmpty()) {
+//                                createdTime = 0L;
                                 createToken();
-//                            }
+                            } else {
+                                createStreamerToken(mChannelLocal);
+                            }
+
+
+
 
                         } else {
                             Log.d(TAG, "Current data: null");
-                            forceLogout();
+                           // forceLogout();
+                            createToken();
 
                         }
                     }
@@ -474,6 +493,42 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
 
 
+
+    }
+
+    private void createStreamerToken(String channelName) {
+        String token = UserPreference.getUserToken(this);
+        RetrofitClient.getInstance().setToken(token);
+
+        RoomRequest roomRequest = new RoomRequest(userName,"address",appId,appCertificate,channelName);
+        Call<RoomEntity> call = RetrofitClient.getInstance().getApi().createRoomNew(roomRequest);
+        call.enqueue(new Callback<RoomEntity>() {
+            @Override
+            public void onResponse(Call<RoomEntity> call, Response<RoomEntity> response) {
+                Log.e("StreamActivity","get channel token for streamer: " + response.toString());
+                RoomEntity res = response.body();
+                if (res == null) {
+                    Alert.showAlert(StreamActivity.this, "Lỗi kết nối");
+                    return;
+                }
+                String token = res.getToken();
+//                mForceNewSteam = false;
+                if (!TextUtils.isEmpty(token)) {
+                    mChannel = res.getChannelID();
+                    mToken = res.getToken();
+                    connect();
+                } else  {
+                    Alert.showAlert(StreamActivity.this, "Lỗi kết nối");
+                }
+            }
+
+            @Override
+            public void onFailure(Call<RoomEntity> call, Throwable t) {
+
+                Alert.showAlert(StreamActivity.this, "Không thể kết nối");
+
+            }
+        });
 
     }
 
@@ -849,7 +904,17 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 //                        joinChannel();
 //                        setUsbCamera();
                         if (statusView.getVisibility() != View.VISIBLE) {
-                            joinChannel();
+//                            joinChannel();
+                            if (mChannel.isEmpty() && mToken.isEmpty()) {
+                                if (mChannelLocal == null || mChannelLocal.isEmpty()) {
+//                                createdTime = 0L;
+                                    createToken();
+                                } else {
+                                    createStreamerToken(mChannelLocal);
+                                }
+                            } else {
+                                pushVideo();
+                            }
                         } else{
                             pushVideo();
                         }
@@ -931,6 +996,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     private void pushVideo() {
         ClientRoleOptions clientRoleOptions = new ClientRoleOptions();
         clientRoleOptions.audienceLatencyLevel = Constants.AUDIENCE_LATENCY_LEVEL_ULTRA_LOW_LATENCY;
+
         ENGINE.setClientRole(IRtcEngineEventHandler.ClientRole.CLIENT_ROLE_BROADCASTER);
 
         fl_local.setVisibility(View.VISIBLE);
@@ -1000,7 +1066,11 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             mCameraHelper.release();
         }
         if (mBatInfoReceiver != null) {
-            unregisterReceiver(mBatInfoReceiver);
+            try {
+                unregisterReceiver(mBatInfoReceiver);
+            } catch (Exception e) {
+                Log.d(TAG, e.getLocalizedMessage());
+            }
         }
 //        if (lockScreenReceiver!= null) {
 //            unregisterReceiver(lockScreenReceiver);
@@ -1230,7 +1300,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
 
     private void joinChannel() {
-        ENGINE.setDefaultAudioRoutetoSpeakerphone(false);
+      //  ENGINE.setDefaultAudioRoutetoSpeakerphone(false);
         ENGINE.muteAllRemoteVideoStreams(true);
         ENGINE.muteAllRemoteAudioStreams(true);
 //        ENGINE.disableAudio();
@@ -1241,7 +1311,8 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 //        addLocalPreview();
 
         ENGINE.enableVideo();
-
+        ENGINE.enableLocalVideo(true);
+        ENGINE.enableLocalAudio(true);
         ENGINE.setVideoEncoderConfiguration(new VideoEncoderConfiguration(
                 ((MyApplication) this.getApplication()).getGlobalSettings().getVideoEncodingDimensionObject(),
                 VideoEncoderConfiguration.FRAME_RATE.valueOf(((MyApplication) this.getApplication()).getGlobalSettings().getVideoEncodingFrameRate()),
@@ -1249,8 +1320,11 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                 VideoEncoderConfiguration.ORIENTATION_MODE.valueOf(((MyApplication) this.getApplication()).getGlobalSettings().getVideoEncodingOrientation())
         ));
         /**Set up to play remote sound with receiver*/
-        ENGINE.setDefaultAudioRoutetoSpeakerphone(false);
         ENGINE.setEnableSpeakerphone(false);
+        ENGINE.setDefaultAudioRoutetoSpeakerphone(false);
+        ENGINE.adjustRecordingSignalVolume(10);
+
+
 //        ENGINE.setVideoSource(new AgoraDefaultSource());
 //        engine.setVideoSource(new AgoraDefaultSource());
 
@@ -1260,8 +1334,8 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             accessToken = null;
         }
         ChannelMediaOptions option = new ChannelMediaOptions();
-        option.autoSubscribeAudio = true;
-        option.autoSubscribeVideo = true;
+         option.autoSubscribeAudio = true;
+         option.autoSubscribeVideo = true;
         int res = ENGINE.joinChannel(accessToken, mChannel, "Extra Optional Data", 0, option);
         if (res != 0) {
             showAlert(RtcEngine.getErrorDescription(Math.abs(res)));
@@ -1376,6 +1450,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             });
             listenerRegistration.remove();
             Log.e("Linh","onJoinChannelSuccess: createdTime" +  createdTime);
+            /*
 
             db.collection("users").document(userName).update("token",mToken)
                     .addOnSuccessListener(new OnSuccessListener<Void>() {
@@ -1384,6 +1459,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
                         }
                     });
+            /*
             if (createdTime == 0) {
                 Log.e("Linh","onJoinChannelSuccess: createdTime2" +  createdTime);
 
@@ -1398,20 +1474,24 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                         });
             }
 
-            db.collection("users").document(userName).update("channel",channel)
-                    .addOnSuccessListener(new OnSuccessListener<Void>() {
-                        @Override
-                        public void onSuccess(Void unused) {
+             */
 
-                        }
-                    });
+            if (mChannelLocal == null || mChannelLocal.isEmpty()) {
+                db.collection("users").document(userName).update("channel", channel)
+                        .addOnSuccessListener(new OnSuccessListener<Void>() {
+                            @Override
+                            public void onSuccess(Void unused) {
+
+                            }
+                        });
+            }
 
         }
 
         @Override
         public void onRemoteAudioStateChanged(int uid, int state, int reason, int elapsed) {
             super.onRemoteAudioStateChanged(uid, state, reason, elapsed);
-            Log.i(TAG, "onRemoteAudioStateChanged->" + uid);
+            Log.i(TAG, "onRemoteAudioStateChanged->" + reason  + "state: " +state);
             ENGINE.setupRemoteVideo(new VideoCanvas(remoteSurfaceView, RENDER_MODE_FIT, remoteUid));
         }
 
@@ -1430,7 +1510,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             super.onUserJoined(uid, elapsed);
             Log.i(TAG, "onUserJoined->" + uid);
             remoteUid = uid;
-            showLongToast(String.format("user %s joined!", userName));
+            //showLongToast(String.format("user %s joined!", userName));
         }
 
         @Override

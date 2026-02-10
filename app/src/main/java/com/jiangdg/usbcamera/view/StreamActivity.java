@@ -113,6 +113,7 @@ import io.agora.rtc.Constants;
 import io.agora.rtc.IRtcEngineEventHandler;
 import io.agora.rtc.RtcEngine;
 import io.agora.rtc.gdp.EglCore;
+import io.agora.rtc.mediaio.AgoraBufferedCamera2;
 import io.agora.rtc.mediaio.AgoraDefaultSource;
 import io.agora.rtc.mediaio.MediaIO;
 import io.agora.rtc.models.ChannelMediaOptions;
@@ -192,7 +193,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     private String mChannel = "";
     private String mToken = "";
     private Boolean mIsHost = true;
-    private int mCameraType = CAMERA_FRONT;
+    private int mCameraType = CAMERA_BACK;
     private SurfaceView surfaceView;
     private Size supportSize;
     private UsbDevice mDevice;
@@ -583,6 +584,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                 mMissPermissions.add(permission);
             }
         }
+        Log.e("Linh","mMissPermissions:" + mMissPermissions.isEmpty() + "=>>>" + mMissPermissions);
         if (mMissPermissions.isEmpty()) {
             joinChannel();
         } else {
@@ -1166,14 +1168,15 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     }
     private void flashOn(Boolean  isFlash) {
         isFlashOn = isFlash;
-
-        if (flashLight.hasFlashLightFeature()) {
-            if (isFlash == true) {
-                flashLight.turnOn();
-            } else {
-                flashLight.turnOff();
-            }
-        }
+        ENGINE.setCameraTorchOn(isFlash);
+//
+//        if (flashLight.hasFlashLightFeature()) {
+//            if (isFlash == true) {
+//                flashLight.turnOn();
+//            } else {
+//                flashLight.turnOff();
+//            }
+//        }
     }
     private void vibrateShort(Boolean vibrateShort) {
         if (vibrateShort == true) {
@@ -1287,6 +1290,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
     @Override
     public void onSurfaceChanged(CameraViewInterface view, Surface surface, int width, int height) {
+
 
     }
 
@@ -1613,6 +1617,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         if (fl_local.getChildCount() > 0) {
             fl_local.removeAllViews();
         }
+
         fl_local.addView(remoteSurfaceView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         if (remoteUid != 0) {
@@ -1626,11 +1631,11 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     }
 
 
-//    @Override
-//    public boolean onCreateOptionsMenu(Menu menu) {
-//        getMenuInflater().inflate(R.menu.main_toobar, menu);
-//        return true;
-//    }
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.main_toobar, menu);
+        return true;
+    }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {

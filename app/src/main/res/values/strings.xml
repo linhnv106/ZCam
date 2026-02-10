@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">ZCam</string>
+    <string name="app_name">ZCam-pro</string>
     <string name="agora_app_id" translatable="false">39dac30d9a374101ac8dd6c4afba886a</string>
     <string name="agora_access_token" translatable="false">007eJxSYNj9MKrnyxQX1UymbotTGY/455k5L7j64hHb5WPX2i8UNT5SYDA1MEy2ME0zSbIwMTYxNTBItEwySTSzSLVITUwxMjNIqpoZktoQyMig3r2IhZGBkYGFgZEBxGcCk8xgkgXKTilNZmAABAAA//8ODyMT</string>
     <string name="channel_id" translatable="false">duc</string>

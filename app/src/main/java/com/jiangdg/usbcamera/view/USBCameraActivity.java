@@ -2,6 +2,7 @@ package com.jiangdg.usbcamera.view;
 
 import static io.agora.api.component.Constant.ENGINE;
 import static io.agora.rtc.IRtcEngineEventHandler.ClientRole.CLIENT_ROLE_AUDIENCE;
+import static io.agora.rtc.video.BeautyOptions.LIGHTENING_CONTRAST_NORMAL;
 import static io.agora.rtc.video.VideoCanvas.RENDER_MODE_FIT;
 import static io.agora.rtc.video.VideoEncoderConfiguration.DEFAULT_MIN_BITRATE;
 import static io.agora.rtc.video.VideoEncoderConfiguration.STANDARD_BITRATE;
@@ -16,6 +17,8 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
@@ -27,6 +30,7 @@ import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.opengl.EGLSurface;
 import android.opengl.GLES11Ext;
+import android.opengl.GLES20;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -121,6 +125,7 @@ import io.agora.advancedvideo.externvideosource.IExternalVideoInputService;
 import io.agora.api.component.Constant;
 import io.agora.api.component.gles.ProgramTextureOES;
 import io.agora.api.component.gles.core.GlUtil;
+import io.agora.api.component.gles.core.WindowSurface;
 import io.agora.rtc.Constants;
 import io.agora.rtc.IRtcEngineEventHandler;
 import io.agora.rtc.RtcEngine;
@@ -129,9 +134,17 @@ import io.agora.rtc.mediaio.AgoraDefaultSource;
 import io.agora.rtc.mediaio.MediaIO;
 import io.agora.rtc.models.ChannelMediaOptions;
 import io.agora.rtc.models.ClientRoleOptions;
+import io.agora.rtc.video.BeautyOptions;
 import io.agora.rtc.video.CameraCapturerConfiguration;
 import io.agora.rtc.video.VideoCanvas;
 import io.agora.rtc.video.VideoEncoderConfiguration;
+import jp.co.cyberagent.android.gpuimage.GLTextureView;
+import jp.co.cyberagent.android.gpuimage.GPUImage;
+import jp.co.cyberagent.android.gpuimage.GPUImageRenderer;
+import jp.co.cyberagent.android.gpuimage.filter.GPUImageBrightnessFilter;
+import jp.co.cyberagent.android.gpuimage.filter.GPUImageFilter;
+import jp.co.cyberagent.android.gpuimage.filter.GPUImageWhiteBalanceFilter;
+import jp.co.cyberagent.android.gpuimage.util.OpenGlUtils;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -275,6 +288,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
     private Boolean isMicOn = true;
     private  Boolean isVibreateOn = false;
 
+    private GLRendererThread renderThread;
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -453,6 +467,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
         }
         initView();
         handler = new Handler(Looper.getMainLooper());
+        /*
         mUVCCameraView = (CameraViewInterface) mUsbCameraView;
         mUVCCameraView.setCallback(this);
         if (mCameraHelper != null) {
@@ -461,6 +476,8 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
 
         mCameraHelper = UVCCameraHelper.getInstance();
         mCameraHelper.setDefaultFrameFormat(UVCCameraHelper.FRAME_FORMAT_YUYV);
+
+         */
 
 //        mCameraHelper.initUSBMonitor(this, mUVCCameraView, listener);
     }
@@ -1137,6 +1154,59 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
             remoteSurfaceView.setLayerType(View.LAYER_TYPE_NONE,null);
 
         }
+        changeFilter();
+    }
+
+    private void changeFilter() {
+
+        // Example: Increase Brightness and Contrast
+        float brightness = (float) ((mSeekBrightness.getProgress() - 50 ) * 5.1); // Range: -255 to 255
+
+        float contrast = (float) (mSeekContrast.getProgress() + 10) * 0.1f;   // Range: 0.0 to 10.0 (1.0 is default)
+
+
+        ColorFilter filter = setContrastAndBrightness(contrast,brightness);
+        final Paint grayscalePaint = new Paint();
+
+        grayscalePaint.setColorFilter(filter);
+
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                remoteSurfaceView.setLayerType(View.LAYER_TYPE_SOFTWARE,grayscalePaint);
+//               remoteSurfaceView.setLayerPaint(grayscalePaint);
+
+            }
+        });
+
+
+
+    }
+
+    private ColorFilter setContrastAndBrightness(float contrast, float brightness) {
+        ColorMatrix masterMatrix = new ColorMatrix();
+
+        // 2. Apply Black and White (Saturation 0)
+        if (wbEnabled) {
+            ColorMatrix bwMatrix = new ColorMatrix();
+            bwMatrix.setSaturation(0); // Sets matrix to standard luma grayscale
+            masterMatrix.postConcat(bwMatrix);
+        }
+
+        // 3. Apply Contrast and Brightness
+        // Formula: [Scale * Color] + [Brightness Offset + Contrast Translation]
+        float contrastTranslate = (-0.5f * contrast + 0.5f) * 255f;
+        float totalOffset = brightness + contrastTranslate;
+
+        float[] contrastBrightnessArray = {
+                contrast, 0, 0, 0, totalOffset, // Red
+                0, contrast, 0, 0, totalOffset, // Green
+                0, 0, contrast, 0, totalOffset, // Blue
+                0, 0, 0, 1, 0                   // Alpha
+        };
+
+        masterMatrix.postConcat(new ColorMatrix(contrastBrightnessArray));
+        return new ColorMatrixColorFilter(masterMatrix);
     }
     private Uri saveImage(Bitmap bitmap) {
         if (android.os.Build.VERSION.SDK_INT >= 29) {
@@ -1301,6 +1371,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
     }
 
     private void updateBrightness(int brighness) {
+        changeFilter();
          db.collection("streams").document(userName)
                     .update("brightness", brighness)
                     .addOnSuccessListener(new OnSuccessListener<Void>() {
@@ -1316,6 +1387,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
                     });
     }
     private void updateContract(int contract) {
+        changeFilter();
             db.collection("streams").document(userName)
                     .update("constract", contract)
                     .addOnSuccessListener(new OnSuccessListener<Void>() {
@@ -1607,16 +1679,17 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
 
     @Override
     public void onSurfaceTextureAvailable(SurfaceTexture surfaceTexture, int width, int height) {
-        mSurfaceWidth = width;
-        mSurfaceHeight = height;
-        mEglCore = new EglCore();
-        mDummySurface = mEglCore.createOffscreenSurface(1, 1);
-        mEglCore.makeCurrent(mDummySurface);
-        mPreviewTexture = GlUtil.createTextureObject(GLES11Ext.GL_TEXTURE_EXTERNAL_OES);
-        mPreviewSurfaceTexture = new SurfaceTexture(mPreviewTexture);
-        mPreviewSurfaceTexture.setOnFrameAvailableListener(this);
-        mDrawSurface = mEglCore.createWindowSurface(surfaceTexture);
-        mProgram = new ProgramTextureOES();
+        Log.e("Linh","onSurfaceTextureAvailable");
+//        mSurfaceWidth = width;
+//        mSurfaceHeight = height;
+//        mEglCore = new EglCore();
+//        mDummySurface = mEglCore.createOffscreenSurface(1, 1);
+//        mEglCore.makeCurrent(mDummySurface);
+//        mPreviewTexture = GlUtil.createTextureObject(GLES11Ext.GL_TEXTURE_EXTERNAL_OES);
+//        mPreviewSurfaceTexture = new SurfaceTexture(mPreviewTexture);
+//        mPreviewSurfaceTexture.setOnFrameAvailableListener(this);
+//        mDrawSurface = mEglCore.createWindowSurface(surfaceTexture);
+//        mProgram = new ProgramTextureOES();
     }
 
     @Override
@@ -1810,8 +1883,11 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
         remoteSurfaceView = RtcEngine.CreateTextureView(this);
 
 
+
 //        remoteSurfaceView.setLayerPaint(Paint.);
 //        remoteSurfaceView.setForegroundTintMode(PorterDuff.Mode.DARKEN);
+//        remoteSurfaceView.setSurfaceTextureListener(this);
+
         ZoomOnTouchListeners zoomOnTouchListeners = new ZoomOnTouchListeners(this, remoteSurfaceView);
         zoomOnTouchListeners.onTouchVideoTexttureListener  = new OnTouchVideoTexttureListener() {
             @Override
@@ -1910,5 +1986,7 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
             mService = null;
         }
     }
+
+
 
 }

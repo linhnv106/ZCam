@@ -2,6 +2,7 @@ package com.jiangdg.usbcamera.view;
 
 import android.app.ProgressDialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -15,6 +16,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.AppCompatCheckBox;
 import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.OnFailureListener;
@@ -81,8 +83,10 @@ public class LoginActivity extends AppCompatActivity {
         Boolean isForceLogout = UserPreference.getForceLogoutMode(this);
         String mode = UserPreference.getUserMode(this);
 
+
         if (mode.equalsIgnoreCase("stream")) {
             streamCheckBox.setChecked(true);
+
         } else  if (mode.equalsIgnoreCase("view")) {
             viewerCheckBox.setChecked(true);
         }
@@ -139,8 +143,32 @@ public class LoginActivity extends AppCompatActivity {
             }
         });
 
+    checkPermissions();
 
+    }
+    private  Boolean checkPermissions() {
+        ArrayList<String> mMissPermissions = new ArrayList<>();
+        for (String permission : SplashActivity.REQUIRED_PERMISSION_LIST) {
+            int result = ContextCompat.checkSelfPermission(this, permission);
+            if (result != PackageManager.PERMISSION_GRANTED) {
+                mMissPermissions.add(permission);
+            }
+        }
+        Log.e("Linh","mMissPermissions:" + mMissPermissions.isEmpty() + "=>>>" + mMissPermissions);
+        if (mMissPermissions.isEmpty()) {
+//            joinChannel();
+            return true;
+        } else {
+            ActivityCompat.requestPermissions(this,
+                    SplashActivity.REQUIRED_PERMISSION_LIST,
+                    1);
+            return false;
+        }
+    }
 
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
     private void checkLoggedInUser() {
@@ -162,6 +190,7 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     public void login(View view) {
+
 
         Boolean test = false;
         if (test){
@@ -427,6 +456,7 @@ public class LoginActivity extends AppCompatActivity {
 
     private  void checkAppConfig() {
         db = FirebaseFirestore.getInstance();
+
 
         listenerConfigRegistration = db.collection("config")
                 .document("agora")

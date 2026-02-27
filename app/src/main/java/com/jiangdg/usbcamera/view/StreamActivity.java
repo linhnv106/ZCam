@@ -192,7 +192,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     private String mChannel = "";
     private String mToken = "";
     private Boolean mIsHost = true;
-    private int mCameraType = CAMERA_FRONT;
+    private int mCameraType = CAMERA_USB;
     private SurfaceView surfaceView;
     private Size supportSize;
     private UsbDevice mDevice;
@@ -575,21 +575,8 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             }
         });
 
+    joinChannel();
 
-        ArrayList<String> mMissPermissions = new ArrayList<>();
-        for (String permission : SplashActivity.REQUIRED_PERMISSION_LIST) {
-            int result = ContextCompat.checkSelfPermission(this, permission);
-            if (result != PackageManager.PERMISSION_GRANTED) {
-                mMissPermissions.add(permission);
-            }
-        }
-        if (mMissPermissions.isEmpty()) {
-            joinChannel();
-        } else {
-            ActivityCompat.requestPermissions(this,
-                    SplashActivity.REQUIRED_PERMISSION_LIST,
-                    1);
-        }
     }
 
     private void initView() {

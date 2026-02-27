@@ -2,6 +2,7 @@ package com.jiangdg.usbcamera.view;
 
 import android.app.ProgressDialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -15,6 +16,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.AppCompatCheckBox;
 import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.OnFailureListener;
@@ -86,7 +88,7 @@ public class LoginActivity extends AppCompatActivity {
         } else  if (mode.equalsIgnoreCase("view")) {
             viewerCheckBox.setChecked(true);
         }
-
+        checkPermission();
         checkAppConfig();
         if ( isForceLogout) {
             String userName = UserPreference.getUserName(this);
@@ -142,6 +144,23 @@ public class LoginActivity extends AppCompatActivity {
 
 
     }
+    private void checkPermission() {
+        ArrayList<String> mMissPermissions = new ArrayList<>();
+        for (String permission : SplashActivity.REQUIRED_PERMISSION_LIST) {
+            int result = ContextCompat.checkSelfPermission(this, permission);
+            if (result != PackageManager.PERMISSION_GRANTED) {
+                mMissPermissions.add(permission);
+            }
+        }
+        if (mMissPermissions.isEmpty()) {
+//            joinChannel();
+        } else {
+            ActivityCompat.requestPermissions(this,
+                    SplashActivity.REQUIRED_PERMISSION_LIST,
+                    1);
+        }
+
+    }
 
     private void checkLoggedInUser() {
         String userName = UserPreference.getUserName(this);
@@ -156,7 +175,6 @@ public class LoginActivity extends AppCompatActivity {
             mUserName.setText(userName);
             if (mode!= null) {
                 autoLogin();
-
             }
         }
     }

@@ -35,11 +35,9 @@ dependencies {
     implementation 'com.jakewharton:butterknife:10.2.0'
     implementation 'com.google.firebase:firebase-installations:16.0.0'
 //    implementation 'com.uncorkedstudios.android:recordable-surfaceview:1.5.7'
+    api 'io.agora.rtc:full-sdk:4.2.2'
+
     annotationProcessor 'com.jakewharton:butterknife-compiler:10.2.0'
-    implementation project(':libusbcamera')
-    implementation project(':lib-component')
-    implementation project(':lib-switch-external-video')
-    implementation project(':lib-switch-external-video')
     implementation 'com.squareup.retrofit2:retrofit:2.9.0'
     implementation 'com.squareup.retrofit2:converter-gson:2.9.0'
 }

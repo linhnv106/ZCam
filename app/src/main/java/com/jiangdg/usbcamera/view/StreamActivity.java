@@ -1,18 +1,8 @@
 package com.jiangdg.usbcamera.view;
 
-import static io.agora.api.component.Constant.ENGINE;
-import static io.agora.rtc.video.VideoCanvas.RENDER_MODE_FIT;
-import static io.agora.rtc.video.VideoEncoderConfiguration.DEFAULT_MIN_BITRATE;
-import static io.agora.rtc.video.VideoEncoderConfiguration.STANDARD_BITRATE;
-import static io.agora.rtc.video.VideoEncoderConfiguration.VD_1280x720;
-import static io.agora.rtc.video.VideoEncoderConfiguration.VD_640x360;
-import static io.agora.rtc.video.VideoEncoderConfiguration.VD_640x480;
-import static io.agora.rtc.video.VideoEncoderConfiguration.VD_840x480;
-import static io.agora.rtc.video.VideoEncoderConfiguration.VD_960x720;
+
 
 import android.app.ActivityManager;
-import android.app.KeyguardManager;
-import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -20,7 +10,6 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
-import android.content.pm.PackageManager;
 import android.graphics.SurfaceTexture;
 import android.hardware.Camera;
 import android.hardware.usb.UsbDevice;
@@ -38,7 +27,6 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.text.TextUtils;
 import android.util.Log;
-import android.view.Menu;
 import android.view.MenuItem;
 import android.view.Surface;
 import android.view.SurfaceView;
@@ -46,15 +34,13 @@ import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.SeekBar;
 import android.widget.Spinner;
-import android.widget.SpinnerAdapter;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -63,8 +49,6 @@ import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 
 import com.google.android.gms.tasks.OnFailureListener;
 import com.google.android.gms.tasks.OnSuccessListener;
@@ -72,10 +56,7 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.EventListener;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
-import com.google.firebase.firestore.FirebaseFirestoreSettings;
 import com.google.firebase.firestore.ListenerRegistration;
-import com.jiangdg.usbcamera.UVCCameraHelper;
-import com.jiangdg.usbcamera.application.GlobalSettings;
 import com.jiangdg.usbcamera.application.MyApplication;
 import com.jiangdg.usbcamera.data.body.RoomRequest;
 import com.jiangdg.usbcamera.data.entity.RoomEntity;
@@ -84,47 +65,35 @@ import com.jiangdg.usbcamera.data.network.RetrofitClient;
 import com.jiangdg.usbcamera.utils.AgoraVideoRender;
 import com.jiangdg.usbcamera.utils.AgoraVideoSource;
 import com.jiangdg.usbcamera.utils.Alert;
-import com.jiangdg.usbcamera.utils.FileUtils;
-import com.mkapp.zcam.R;
-import com.serenegiant.usb.CameraDialog;
-import com.serenegiant.usb.Size;
-import com.serenegiant.usb.USBMonitor;
-import com.serenegiant.usb.UVCCamera;
-import com.serenegiant.usb.common.AbstractUVCCameraHandler;
-import com.serenegiant.usb.widget.CameraViewInterface;
-import com.serenegiant.usb.widget.UVCCameraTextureView;
+import com.jiangdg.usbcamera.utils.ExternalVideoInputService;
 
-import java.lang.reflect.Array;
-import java.util.ArrayList;
-import java.util.Calendar;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 import butterknife.BindView;
 import butterknife.ButterKnife;
-import io.agora.advancedvideo.externvideosource.ExternalVideoInputService;
-import io.agora.advancedvideo.externvideosource.IExternalVideoInputService;
-import io.agora.api.component.Constant;
-import io.agora.api.component.gles.ProgramTextureOES;
-import io.agora.api.component.gles.core.GlUtil;
-import io.agora.rtc.Constants;
-import io.agora.rtc.IRtcEngineEventHandler;
-import io.agora.rtc.RtcEngine;
-import io.agora.rtc.gdp.EglCore;
-import io.agora.rtc.mediaio.AgoraDefaultSource;
-import io.agora.rtc.mediaio.MediaIO;
-import io.agora.rtc.models.ChannelMediaOptions;
-import io.agora.rtc.models.ClientRoleOptions;
-import io.agora.rtc.video.CameraCapturerConfiguration;
-import io.agora.rtc.video.VideoCanvas;
-import io.agora.rtc.video.VideoEncoderConfiguration;
+
+import io.agora.rtc2.ClientRoleOptions;
+import io.agora.rtc2.Constants;
+import io.agora.rtc2.IRtcEngineEventHandler;
+import io.agora.rtc2.RtcEngine;
+import io.agora.rtc2.internal.gdp.EglCore;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
-public class StreamActivity extends AppCompatActivity implements CameraDialog.CameraDialogParent, CameraViewInterface.Callback, TextureView.SurfaceTextureListener, SurfaceTexture.OnFrameAvailableListener {
+public class StreamActivity extends AppCompatActivity  {
     private static final String TAG = "DUCNT";
 
     private static final int CAMERA_FRONT = 1;
@@ -133,14 +102,14 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     private static final int PROJECTION_REQ_CODE = 1 << 2;
 
     @BindView(R.id.camera_view)
-    public UVCCameraTextureView mUsbCameraView;
+    public ImageView mUsbCameraView;
     @BindView(R.id.toolbar)
     public Toolbar mToolbar;
     @BindView(R.id.seekbar_brightness)
     public SeekBar mSeekBrightness;
 
     @BindView(R.id.planets_spinner)
-    public  Spinner resolutionSpinner;
+    public Spinner resolutionSpinner;
 
     @BindView(R.id.seekbar_contrast)
     public SeekBar mSeekContrast;
@@ -168,8 +137,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     @BindView(R.id.cameraHolderView)
     public FrameLayout cameraHolderView;
 
-    private UVCCameraHelper mCameraHelper;
-    private CameraViewInterface mUVCCameraView;
+
     private AlertDialog mDialog;
 
     private boolean isRequest;
@@ -185,7 +153,6 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     private int mSurfaceWidth;
     private int mSurfaceHeight;
     private boolean mTextureDestroyed;
-    private ProgramTextureOES mProgram;
     private AgoraVideoSource mSource;
     private AgoraVideoRender mRender;
     protected Handler handler;
@@ -213,7 +180,6 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     private String appCertificate = "";
 
     int retryCount = 0;
-    private LockScreenReceiver lockScreenReceiver;
     private ListenerRegistration listenerRegistration;
     private ListenerRegistration listenerRegistrationStream;
 
@@ -225,14 +191,19 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     private String mTokenLocal = "";
     private Boolean mForceNewSteam = true;
 
-    private int FRAME_FORMAT = UVCCamera.FRAME_FORMAT_YUYV;
+    private HttpURLConnection connection;
 
-    private BroadcastReceiver mBatInfoReceiver = new BroadcastReceiver(){
+    boolean connected = false;
+    BufferedInputStream bis = null;
+    FileOutputStream fos = null;
+    String stream_url = "";
+
+    private BroadcastReceiver mBatInfoReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context ctxt, Intent intent) {
             int level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
             int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
-            float batteryPct = level * 100 / (float)scale;
+            float batteryPct = level * 100 / (float) scale;
             updateBatteryLevel(batteryPct);
         }
     };
@@ -256,7 +227,6 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         ButterKnife.bind(this);
         userName = getIntent().getStringExtra("account");
         userName = UserPreference.getUserName(this);
-        FRAME_FORMAT = UserPreference.getUserCameraMode(this);
         String mode = UserPreference.getUserMode(this);
         String token = UserPreference.getUserToken(this);
 
@@ -283,7 +253,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
         String deviceId = UserPreference.getUserDeviceId(this);
 
-        db.collection("users").document(userName).update("deviceId",deviceId)
+        db.collection("users").document(userName).update("deviceId", deviceId)
                 .addOnSuccessListener(new OnSuccessListener<Void>() {
                     @Override
                     public void onSuccess(Void unused) {
@@ -291,7 +261,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                     }
                 });
 
-        listenerRegistration =  db.collection("users")
+        listenerRegistration = db.collection("users")
                 .document(userName)
                 .addSnapshotListener(new EventListener<DocumentSnapshot>() {
                     @Override
@@ -303,55 +273,27 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                             return;
                         }
 
-                        if (snapshot != null && snapshot.exists() ) {
+                        if (snapshot != null && snapshot.exists()) {
                             Log.d(TAG, "Current data: " + snapshot.getData());
 
-//                            appId = snapshot.getString("appID");
-//                            appCertificate = snapshot.getString("appCertificate");
-                            mChannelLocal  = snapshot.getString("channel");
+                            mChannelLocal = snapshot.getString("channel");
                             mTokenLocal = snapshot.getString("token");
-                            Boolean hasCreatedTime = snapshot.contains("createdTime");
-                            Boolean validChannelExist = false;
-                            /*
-                            if (hasCreatedTime) {
-                                createdTime = snapshot.getLong("createdTime");
-                                Long currentTime = Calendar.getInstance().getTimeInMillis();
-                                Long timeDiff = currentTime - createdTime;
-                                validChannelExist = timeDiff < 30000000;
-                                Log.e("validChannelExist","validChannelExist : " + timeDiff);
-                            }
-                            if (mForceNewSteam == true) {
-                                validChannelExist = false;
-                            }
 
-                            if (validChannelExist && !mChannelLocal.isEmpty() && !mTokenLocal.isEmpty()) {
-                                mToken = mTokenLocal;
-                                mChannel = mChannelLocal;
-                                connect();
-                                return;
-                            }
-
-
-    */
-                            if (mChannelLocal== null || mChannelLocal.isEmpty()) {
-//                                createdTime = 0L;
+                            if (mChannelLocal == null || mChannelLocal.isEmpty()) {
                                 createToken();
                             } else {
                                 createStreamerToken(mChannelLocal);
                             }
 
 
-
-
                         } else {
                             Log.d(TAG, "Current data: null");
-                           // forceLogout();
+                            // forceLogout();
                             createToken();
 
                         }
                     }
                 });
-
 
 
         this.registerReceiver(this.mBatInfoReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
@@ -360,87 +302,12 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     }
 
     private void initAgora() {
-        try {
-            RtcEngine.destroy();
-            Constant.ENGINE = RtcEngine.create(this, appId, iRtcEngineEventHandler);
-            pushVideo();
-            mUVCCameraView = (CameraViewInterface) mUsbCameraView;
-            mUVCCameraView.setCallback(this);
 
-            mCameraHelper = UVCCameraHelper.getInstance();
-            mCameraHelper.setDefaultFrameFormat(FRAME_FORMAT);
-            mCameraHelper.initUSBMonitor(this, mUVCCameraView, listener);
-//            initResolution();
-//            switchCamera();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
 
-    }
-
-    public class LockScreenReceiver extends BroadcastReceiver
-    {
-        @Override
-        public void onReceive(Context context, Intent intent)
-        {
-//            showShortMsg("onReceive ->" + isPreview);
-            if (intent != null && intent.getAction() != null)
-            {
-                if (intent.getAction().equals(Intent.ACTION_SCREEN_ON))
-                {
-//                    on();
-                    if (mDevice == null) {
-                        recreate();
-                    }
-                    if (mCameraHelper != null && !mCameraHelper.isCameraOpened()) {
-//                        mCameraHelper.closeCamera();
-//                        mCameraHelper.initUSBMonitor(StreamActivity.this, mUVCCameraView, listener);
-//                        setUpDeviceCamera();
-
-//                        mCameraHelper.requestPermission(0);
-//                        connect();
-//                             pushVideo();
-                    }
-//                    recreate();
-                    // Screen is on but not unlocked (if any locking mechanism present)
-
-//                    if (!checkServiceRunning(ExternalVideoInputService.class)){
-//                        try {
-//                            Constant.ENGINE = RtcEngine.create(StreamActivity.this, getString(R.string.agora_app_id), iRtcEngineEventHandler);
-//                            pushVideo();
-////            switchCamera();
-//                        } catch (Exception e) {
-//                            e.printStackTrace();
-//                        }
-////            btnStart.setText("Stop");
-////                        pushVideo();
-//                    } else  {
-////                        bindVideoService();
-//                    }
-                }
-                else if (intent.getAction().equals(Intent.ACTION_SCREEN_OFF))
-                {
-                    // Screen is locked
-                }
-                else if (intent.getAction().equals(Intent.ACTION_USER_PRESENT))
-                {
-                    // Screen is unlocked
-                }
-            }
-        }
     }
 
 
     private void createToken() {
-
-
-
-//        mChannel = userName;
-//        if (!mToken.isEmpty()) {
-//
-//            connect();
-//        }
-
 
         String token = UserPreference.getUserToken(this);
 
@@ -449,12 +316,12 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         }
         RetrofitClient.getInstance().setToken(token);
 
-        RoomRequest roomRequest = new RoomRequest(userName,"address",appId,appCertificate);
+        RoomRequest roomRequest = new RoomRequest(userName, "address", appId, appCertificate);
         Call<RoomEntity> call = RetrofitClient.getInstance().getApi().createRoom(roomRequest);
         call.enqueue(new Callback<RoomEntity>() {
             @Override
             public void onResponse(Call<RoomEntity> call, Response<RoomEntity> response) {
-                Log.e("StreamActivity","createRoom: " + response.toString());
+                Log.e("StreamActivity", "createRoom: " + response.toString());
                 RoomEntity res = response.body();
                 if (res == null) {
                     if (mChannelLocal != null && mTokenLocal != null) {
@@ -466,7 +333,6 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
                 }
                 String token = res.getToken();
-//                mForceNewSteam = false;
                 if (!TextUtils.isEmpty(token)) {
                     mChannel = res.getChannelID();
                     mToken = res.getToken();
@@ -479,19 +345,12 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
             @Override
             public void onFailure(Call<RoomEntity> call, Throwable t) {
-                if (mChannelLocal != null && mTokenLocal != null) {
-                    mChannel = mChannelLocal;
-                    mToken = mTokenLocal;
-                    connect();
-                    return;
-                }
+
                 Alert.showAlert(StreamActivity.this, "Không thể kết nối");
                 forceLogout();
 
             }
         });
-
-
 
 
     }
@@ -500,12 +359,12 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         String token = UserPreference.getUserToken(this);
         RetrofitClient.getInstance().setToken(token);
 
-        RoomRequest roomRequest = new RoomRequest(userName,"address",appId,appCertificate,channelName);
+        RoomRequest roomRequest = new RoomRequest(userName, "address", appId, appCertificate, channelName);
         Call<RoomEntity> call = RetrofitClient.getInstance().getApi().createRoomNew(roomRequest);
         call.enqueue(new Callback<RoomEntity>() {
             @Override
             public void onResponse(Call<RoomEntity> call, Response<RoomEntity> response) {
-                Log.e("StreamActivity","get channel token for streamer: " + response.toString());
+                Log.e("StreamActivity", "get channel token for streamer: " + response.toString());
                 RoomEntity res = response.body();
                 if (res == null) {
                     Alert.showAlert(StreamActivity.this, "Lỗi kết nối");
@@ -517,7 +376,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                     mChannel = res.getChannelID();
                     mToken = res.getToken();
                     connect();
-                } else  {
+                } else {
                     Alert.showAlert(StreamActivity.this, "Lỗi kết nối");
                 }
             }
@@ -533,50 +392,135 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     }
 
     private void forceLogout() {
-        ENGINE.leaveChannel();
         createdTime = 0L;
-        UserPreference.setUserMode(StreamActivity.this,"");
-        UserPreference.setUserName(StreamActivity.this,"");
-        UserPreference.setUserToken(StreamActivity.this,"");
+        UserPreference.setUserMode(StreamActivity.this, "");
+        UserPreference.setUserName(StreamActivity.this, "");
+        UserPreference.setUserToken(StreamActivity.this, "");
         UserPreference.setUserDeviceId(StreamActivity.this, "");
-        UserPreference.setForceLogoutMode(StreamActivity.this,true);
+        UserPreference.setForceLogoutMode(StreamActivity.this, true);
 
         Intent i = new Intent(StreamActivity.this, LoginActivity.class);
         startActivity(i);
         StreamActivity.this.finish();
     }
+
     private void connect() {
 
-//        Map<String, Object> data = new HashMap<>();
-//        data.put("token",mToken);
-//        data.put("token",mToken);
-//        data.put("token",mToken);
-//
-//        data.put("channel",mChannel);
-//        db.collection("users").document(userName).set(data).addOnSuccessListener(new OnSuccessListener<Void>() {
-//            @Override
-//            public void onSuccess(Void unused) {
-//
-//            }
-//        });
-        try {
-            ENGINE.leaveChannel();
-        }catch (Exception ex) {
-            ex.printStackTrace();
+        joinChannel();
+
+    }
+
+    private void pushStream() {
+        stream_url = "http://192.168.1.12:81/stream";
+        if (connected) {
+            // Disconnect
+            connection.disconnect();
+            statusView.setVisibility(View.VISIBLE);
+//            connectButton.setText("ON ");
+            connected = false;
+
+        } else {
+            // Connect
+            Thread thread = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        URL url = new URL(stream_url);
+                        try {
+
+                            //http parametros
+                            connection = (HttpURLConnection) url.openConnection();
+                            connection.setRequestMethod("GET");
+                            connection.setConnectTimeout(1000 * 5);
+                            connection.setReadTimeout(1000 * 5);
+                            connection.setDoInput(true);
+                            connection.connect();
+
+                            if (connection.getResponseCode() == 200) {
+                                //se a conexão for bem sucedida tratar stream video
+
+                                runOnUiThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+//                                        connectButton.setText("OFF");
+                                        statusView.setVisibility(View.GONE);
+                                    }
+                                });
+
+                                connected = true;
+                                Log.d("TAG", "Connected to server.");
+                                InputStream in = connection.getInputStream();
+                                InputStreamReader isr = new InputStreamReader(in);
+                                BufferedReader br = new BufferedReader(isr);
+
+                                String data;
+                                int len;
+                                byte[] buffer;
+
+                                while ((data = br.readLine()) != null) {
+                                    if (data.contains("Content-Type:")) {
+                                        data = br.readLine();
+                                        len = Integer.parseInt(data.split(":")[1].trim());
+                                        bis = new BufferedInputStream(in);
+                                        buffer = new byte[len];
+
+                                        int t = 0;
+                                        while (t < len) {
+                                            t += bis.read(buffer, t, len - t);
+                                        }
+
+
+//                                        Bytes2ImageFile(buffer, getExternalFilesDir(Environment.DIRECTORY_PICTURES) + "/0A.jpg");
+//                                        final Bitmap bitmap = BitmapFactory.decodeFile(getExternalFilesDir(Environment.DIRECTORY_PICTURES) + "/0A.jpg");
+//                                        runOnUiThread(new Runnable() {
+//                                            @Override
+//                                            public void run() {
+//                                                //connectButton.setText("OFF");
+//                                                mUsbCameraView.setImageBitmap(bitmap);
+//                                            }
+//                                        });
+                                    }
+                                }
+
+                            }
+
+
+                        } catch (IOException e) {
+                            e.printStackTrace();
+                        }
+                    } catch (MalformedURLException e) {
+                        e.printStackTrace();
+                    } finally {
+                        try {
+                            if (bis != null) {
+                                bis.close();
+                            }
+
+                            if (fos != null) {
+                                fos.close();
+                            }
+
+                        } catch (IOException e) {
+                            e.printStackTrace();
+                        }
+                    }
+                }
+            });
+            thread.start();
         }
 
+    }
 
-        mCameraHelper.setOnPreviewFrameListener(new AbstractUVCCameraHandler.OnPreViewResultListener() {
-            @Override
-            public void onPreviewResult(byte[] data) {
-//                Log.e("Linh test"," ->" +data);
-                mSource.getConsumer().consumeByteArrayFrame(data, MediaIO.PixelFormat.NV21.intValue(), 640, 480, 0, System.currentTimeMillis());
-
-            }
-        });
-
-    joinChannel();
-
+    private void Bytes2ImageFile(byte[] bytes, String fileName) {
+        try {
+            File file = new File(fileName);
+            FileOutputStream fos = new FileOutputStream(file);
+            fos.write(bytes, 0, bytes.length);
+            fos.flush();
+            fos.close();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     private void initView() {
@@ -592,26 +536,20 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             public void onClick(View view) {
                 boolean sentAppToBackground = moveTaskToBack(true);
 
-                if(!sentAppToBackground){
+                if (!sentAppToBackground) {
                     Intent i = new Intent();
                     i.setAction(Intent.ACTION_MAIN);
                     i.addCategory(Intent.CATEGORY_HOME);
                     startActivity(i);
                 }
 
-//                if (checkServiceRunning(ExternalVideoInputService.class)) {
-//                    btnStart.setText("Start");
-//                    ENGINE.leaveChannel();
-//                } else {
-//                    btnStart.setText("Stop");
-//                    pushVideo();
-//
-//                }
             }
         });
         btnLogout.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+
+                pushStream();
                 new AlertDialog.Builder(StreamActivity.this)
                         .setTitle("Thoát")
                         .setMessage("Bạn muốn đăng xuất tài khoản " + userName + "?")
@@ -619,378 +557,24 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                         .setPositiveButton(android.R.string.yes, new DialogInterface.OnClickListener() {
 
                             public void onClick(DialogInterface dialog, int whichButton) {
-                                ENGINE.leaveChannel();
                                 createdTime = 0L;
-                                /*
-                                UserPreference.setUserMode(StreamActivity.this,"");
-                                UserPreference.setUserName(StreamActivity.this,"");
-                                UserPreference.setUserDeviceId(StreamActivity.this, "");
-                                */
 
-                                UserPreference.setUserToken(StreamActivity.this,"");
+                                UserPreference.setUserToken(StreamActivity.this, "");
                                 Intent i = new Intent(StreamActivity.this, LoginActivity.class);
                                 startActivity(i);
                                 StreamActivity.this.finish();
 
-//                                Toast.makeText(MainActivity.this, "Yaay", Toast.LENGTH_SHORT).show();
-                            }})
+                            }
+                        })
                         .setNegativeButton(android.R.string.no, null).show();
             }
         });
 
-//        String[] items = new String[]{"Chọn Chế độ", "Người xem", "Phát"};
-//        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, items);
-//        mMode.setAdapter(adapter);
-//        mMode.setOnItemSelectedListener(mModeChangeListener);
-//        mSeekBrightness.setMax(100);
-//        mSeekBrightness.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-//            @Override
-//            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-//                if (mCameraHelper != null && mCameraHelper.isCameraOpened()) {
-//                    mCameraHelper.setModelValue(UVCCameraHelper.MODE_BRIGHTNESS, progress);
-//                }
-//            }
-//
-//            @Override
-//            public void onStartTrackingTouch(SeekBar seekBar) {
-//
-//            }
-//
-//            @Override
-//            public void onStopTrackingTouch(SeekBar seekBar) {
-//
-//            }
-//        });
     }
 
-    private void initResolution() {
-
-//
-//        if (supportedPreviewSizes == null) {
-//            return;
-//        }
-        ArrayList<String> resolulion = new ArrayList<>();
-//
-
-
-        ArrayList<VideoEncoderConfiguration.VideoDimensions> videoDimensions = new ArrayList<>();
-//
-        List<Size>  supportedPreviewSizes  = mCameraHelper.getSupportedPreviewSizes();
-//        if (supportedPreviewSizes == null) {
-//            resolulion.add("VD_1920x1080");
-        resolulion.add("VD_1280x720");
-        resolulion.add("VD_960x720");
-        resolulion.add("VD_840x480");
-        resolulion.add("VD_640x480");
-//        }
-        if (supportedPreviewSizes != null) {
-            for (int i = 0; i < supportedPreviewSizes.size(); i++) {
-                Size size = supportedPreviewSizes.get(i);
-
-//                resolulion.add("VD_" + size.width + "x" + size.height);
-//            if (size.width == VD_1280x720.width && size.height == VD_1280x720.height) {
-//                videoDimensions.add(VD_1280x720);
-//                resolulion.add("VD_" +  size.width + "x" + size.height);
-//            } else if  (size.width == VD_960x720.width && size.height == VD_960x720.height) {
-//                videoDimensions.add(VD_960x720);
-//                resolulion.add("VD_" +  size.width + "x" + size.height);
-//
-//            } else if (size.width == VD_840x480.width && size.height == VD_840x480.height) {
-//                videoDimensions.add(VD_840x480);
-//                resolulion.add("VD_" +  size.width + "x" + size.height);
-//
-//            } else if (size.width == VD_640x480.width && size.height == VD_640x480.height) {
-//                videoDimensions.add(VD_640x480);
-//                resolulion.add("VD_" +  size.width + "x" + size.height);
-//
-//            } else if (size.width == VD_640x360.width && size.height == VD_640x360.height) {
-//                videoDimensions.add(VD_640x360);
-//                resolulion.add("VD_" +  size.width + "x" + size.height);
-//            }
-            }
-        }
-//
-    ArrayAdapter<String> adapter = new ArrayAdapter(this, android.R.layout.simple_spinner_item, resolulion);
-//        ArrayAdapter<CharSequence> adapter = ArrayAdapter.createFromResource(
-//                this,
-//                R.array.planets_array,
-//                android.R.layout.simple_spinner_item
-//        );
-// Specify the layout to use when the list of choices appears.
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-// Apply the adapter to the spinner.
-        resolutionSpinner.setAdapter(adapter);
-        resolutionSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-
-
-
-                ((MyApplication) StreamActivity.this.getApplication()).getGlobalSettings().setVideoEncodingDimension(resolulion.get(position));
-                ENGINE.setVideoEncoderConfiguration(new VideoEncoderConfiguration(
-                        ((MyApplication) StreamActivity.this.getApplication()).getGlobalSettings().getVideoEncodingDimensionObject(),
-                        VideoEncoderConfiguration.FRAME_RATE.valueOf(((MyApplication) StreamActivity.this.getApplication()).getGlobalSettings().getVideoEncodingFrameRate()),
-                        DEFAULT_MIN_BITRATE,
-                        VideoEncoderConfiguration.ORIENTATION_MODE.valueOf(((MyApplication) StreamActivity.this.getApplication()).getGlobalSettings().getVideoEncodingOrientation())
-                ));
-                int width = 1280;
-                int height = 720;
-
-                switch (position){
-                    case 0 :
-                        width = 1280;
-                        height = 720;
-                        break;
-                    case 1:
-                        width = 960;
-                        height = 720;
-                        break;
-                    case 2:
-                        width = 840;
-                        height = 480;
-                        break;
-                    case  3:
-                        width = 640;
-                        height = 480;
-                        break;
-                    default: break;
-                }
-//                mCameraHelper.updateResolution(width,height);
-                updateBrightness(mBrightnessValue.intValue(),mConstractValue.intValue());
-
-
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-
-            }
-        });
-
-        resolutionSpinner.setSelection(resolulion.size() - 1);
-        ((MyApplication) StreamActivity.this.getApplication()).getGlobalSettings().setVideoEncodingDimension(resolulion.get(0));
-        ENGINE.setVideoEncoderConfiguration(new VideoEncoderConfiguration(
-                ((MyApplication) StreamActivity.this.getApplication()).getGlobalSettings().getVideoEncodingDimensionObject(),
-                VideoEncoderConfiguration.FRAME_RATE.valueOf(((MyApplication) StreamActivity.this.getApplication()).getGlobalSettings().getVideoEncodingFrameRate()),
-                DEFAULT_MIN_BITRATE,
-                VideoEncoderConfiguration.ORIENTATION_MODE.valueOf(((MyApplication) StreamActivity.this.getApplication()).getGlobalSettings().getVideoEncodingOrientation())
-        ));
-    }
-
-    private UVCCameraHelper.OnMyDevConnectListener listener = new UVCCameraHelper.OnMyDevConnectListener() {
-
-        @Override
-        public void onAttachDev(UsbDevice device) {
-            // request open permission
-            if (!isRequest) {
-                isRequest = true;
-                if (mCameraHelper != null) {
-                    mCameraHelper.requestPermission(0);
-                }
-            }
-        }
-
-        @Override
-        public void onDettachDev(UsbDevice device) {
-            // close camera
-            if (isRequest) {
-                isRequest = false;
-                mCameraHelper.closeCamera();
-                showShortMsg(device.getDeviceName() + " is out");
-                mDevice = null;
-
-            }
-
-        }
-
-        @Override
-        public void onConnectDev(UsbDevice device, boolean isConnected) {
-
-
-
-//later
-            mDevice = device;
-            if (!isConnected) {
-                showShortMsg("fail to connect,please check resolution params");
-                isPreview = false;
-            } else {
-//                if (mMode.getSelectedItemPosition() != 2)
-//                    mUsbCameraView.setVisibility(View.INVISIBLE);
-                isPreview = true;
-                showShortMsg("connecting");
-
-
-                // initialize seekbar
-                // need to wait UVCCamera initialize over
-                new Thread(new Runnable() {
-                    @Override
-                    public void run() {
-                        try {
-                            Thread.sleep(2500);
-                        } catch (InterruptedException e) {
-                            e.printStackTrace();
-                        }
-                        Looper.prepare();
-                        if (mCameraHelper != null && mCameraHelper.isCameraOpened()) {
-                            List<Size> supportedPreviewSizes = mCameraHelper.getSupportedPreviewSizes();
-                            if (supportedPreviewSizes != null) {
-                                supportedPreviewSizes.stream().sorted();
-
-                            }
-                            runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    if (supportedPreviewSizes != null) {
-
-                                        Size size = supportedPreviewSizes.get(0);
-                                        if (size.width == VD_1280x720.width && size.height == VD_1280x720.height) {
-                                            mCameraHelper.updateResolution(1280, 720);
-
-                                        } else if (size.width == VD_960x720.width && size.height == VD_960x720.height) {
-                                            mCameraHelper.updateResolution(960, 720);
-
-                                        } else {
-                                            mCameraHelper.updateResolution(640, 480);
-                                        }
-                                    } else {
-                                        mCameraHelper.updateResolution(640, 480);
-
-                                    }
-                                    initResolution();
-
-                                }
-                            });
-//                            String text = "";
-//                            if (supportedPreviewSizes != null) {
-//                                for (int i = 0; i < supportedPreviewSizes.size(); i++) {
-//                                    Size size = supportedPreviewSizes.get(i);
-//                                    text = text + "\n" + size.width + "-" + size.height;
-//                                }
-//                                Toast.makeText(StreamActivity.this, "" + text, Toast.LENGTH_LONG).show();
-//                            }
-
-//                            mSeekBrightness.setProgress(mCameraHelper.getModelValue(UVCCameraHelper.MODE_BRIGHTNESS));
-                            if (mConstractValue != null) {
-                                mCameraHelper.setModelValue(UVCCameraHelper.MODE_CONTRAST, mConstractValue.intValue());
-                            }
-                            if (mBrightnessValue != null) {
-                                mCameraHelper.setModelValue(UVCCameraHelper.MODE_BRIGHTNESS, mBrightnessValue.intValue());
-                            }
-//                            updateBrightness(mCameraHelper.getModelValue(UVCCameraHelper.MODE_BRIGHTNESS), 50);
-                        }
-                        Looper.loop();
-                    }
-                }).start();
-                runOnUiThread(new Runnable() {
-
-                    @Override
-                    public void run() {
-                        mUsbCameraView.setVisibility(View.VISIBLE);
-
-                        cameraHolderView.setVisibility(View.GONE);
-//                        joinChannel();
-//                        setUsbCamera();
-                        if (statusView.getVisibility() != View.VISIBLE) {
-//                            joinChannel();
-                            if (mChannel.isEmpty() && mToken.isEmpty()) {
-                                if (mChannelLocal == null || mChannelLocal.isEmpty()) {
-//                                createdTime = 0L;
-                                    createToken();
-                                } else {
-                                    createStreamerToken(mChannelLocal);
-                                }
-                            } else {
-                                pushVideo();
-                            }
-                        } else{
-                            pushVideo();
-                        }
-
-                    }
-                });
-
-//                if (isDeviceLocked()) {
-//                    showShortMsg("isDeviceLocked");
-//
-//                    final Handler handler = new Handler(Looper.getMainLooper());
-//                    handler.postDelayed(new Runnable() {
-//                        @Override
-//                        public void run() {
-//                            //Do something after 100ms
-////                            onDisConnectDev(device);
-////                            onAttachDev(device);
-////                            recreate();
-//                            connect();
-//
-//                        }
-//                    }, 1000);
-//                }
-
-            }
-        }
-
-        @Override
-        public void onDisConnectDev(UsbDevice device) {
-            showShortMsg("disconnecting");
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    cameraHolderView.setVisibility(View.VISIBLE);
-                    mUsbCameraView.setVisibility(View.GONE);
-
-                }
-            });
-
-        }
-    };
-    private Boolean isDeviceLocked() {
-        KeyguardManager myKM = (KeyguardManager) this.getSystemService(Context.KEYGUARD_SERVICE);
-        if( myKM.inKeyguardRestrictedInputMode()) {
-            //it is locked
-            return true;
-        } else {
-            //it is not locked
-            return false;
-        }
-    }
-
-    private AdapterView.OnItemSelectedListener mModeChangeListener = new AdapterView.OnItemSelectedListener() {
-        @Override
-        public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
-            fl_local.removeAllViews();
-            if (i == 0) {
-                ENGINE.setClientRole(IRtcEngineEventHandler.ClientRole.CLIENT_ROLE_AUDIENCE);
-                fl_local.setVisibility(View.GONE);
-            } else if (i == 1) {
-                ENGINE.setClientRole(IRtcEngineEventHandler.ClientRole.CLIENT_ROLE_AUDIENCE);
-
-                fl_local.setVisibility(View.VISIBLE);
-                mIsHost = false;
-                setRemotePreview();
-
-            } else {
-                pushVideo();
-            }
-        }
-
-        @Override
-        public void onNothingSelected(AdapterView<?> adapterView) {
-
-        }
-
-    };
 
     private void pushVideo() {
-        ClientRoleOptions clientRoleOptions = new ClientRoleOptions();
-        clientRoleOptions.audienceLatencyLevel = Constants.AUDIENCE_LATENCY_LEVEL_ULTRA_LOW_LATENCY;
 
-        ENGINE.setClientRole(IRtcEngineEventHandler.ClientRole.CLIENT_ROLE_BROADCASTER);
-
-        fl_local.setVisibility(View.VISIBLE);
-        mIsHost = true;
-        bindVideoService();
-
-        switchCamera();
     }
 
 
@@ -1001,33 +585,16 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         mToolbar.setVisibility(View.GONE);
     }
 
-    private void openInformationPopup() {
-
-        AlertDialog alertDialog = new AlertDialog.Builder(this).create(); //Read Update
-        alertDialog.setTitle("Liên hệ");
-        alertDialog.setMessage("Số điện thoại: 0915.131.168 - 0984.40.9999\nZalo: 0984.40.9999");
-
-
-
-        alertDialog.show();
-    }
-
     @Override
     protected void onStart() {
         super.onStart();
-        // step.2 register USB event broadcast
-        if (mCameraHelper != null) {
-            mCameraHelper.registerUSB();
-        }
+
     }
 
     @Override
     protected void onStop() {
         super.onStop();
-        // step.3 unregister USB event broadcast
-        if (mCameraHelper != null) {
-            mCameraHelper.unregisterUSB();
-        }
+
     }
 
     @Override
@@ -1036,10 +603,6 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         if (wakeLock != null)
             wakeLock.release();
 
-//        if (ENGINE != null) {
-            RtcEngine.destroy();
-//        }
-        FileUtils.releaseFile();
         if (listenerRegistration != null) {
             listenerRegistration.remove();
             listenerRegistration = null;
@@ -1048,10 +611,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             listenerRegistrationStream.remove();
             listenerRegistrationStream = null;
         }
-        // step.4 release uvc camera resources
-        if (mCameraHelper != null) {
-            mCameraHelper.release();
-        }
+
         if (mBatInfoReceiver != null) {
             try {
                 unregisterReceiver(mBatInfoReceiver);
@@ -1059,15 +619,12 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                 Log.d(TAG, e.getLocalizedMessage());
             }
         }
-//        if (lockScreenReceiver!= null) {
-//            unregisterReceiver(lockScreenReceiver);
-//            lockScreenReceiver = null;
-//        }
         unbindVideoService();
     }
-    private  void updateBatteryLevel(float batteryPct) {
 
-        db.collection("streams").document(userName).update("batteryLevel",String.valueOf(batteryPct) + "%")
+    private void updateBatteryLevel(float batteryPct) {
+
+        db.collection("streams").document(userName).update("batteryLevel", String.valueOf(batteryPct) + "%")
                 .addOnSuccessListener(new OnSuccessListener<Void>() {
                     @Override
                     public void onSuccess(Void unused) {
@@ -1079,13 +636,11 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     @Override
     protected void onResume() {
         super.onResume();
-        if (checkServiceRunning(ExternalVideoInputService.class)){
-//            btnStart.setText("Stop");
-            pushVideo();
-        } else {
-//            btnStart.setText("Start");
-
-        }
+//        if (checkServiceRunning(ExternalVideoInputService.class)) {
+//            pushVideo();
+//        } else {
+//
+//        }
 
         listenerRegistrationStream = db.collection("streams")
                 .document(userName)
@@ -1125,24 +680,16 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                                 vibrateLong4(vibrateLong2);
                             }
                             if (forceResetStream != null && forceResetStream) {
-                                try {
-                                    ENGINE.leaveChannel();
-                                }catch (Exception ex) {
-                                    ex.printStackTrace();
-                                }
+//                                try {
+//                                    ENGINE.leaveChannel();
+//                                } catch (Exception ex) {
+//                                    ex.printStackTrace();
+//                                }
                                 recreate();
                             }
                             mBrightnessValue = snapshot.getLong("brightness");
                             mConstractValue = snapshot.getLong("constract");
-                            if (mCameraHelper != null && mCameraHelper.isCameraOpened()) {
-                                if (mConstractValue != null) {
-                                    mCameraHelper.setModelValue(UVCCameraHelper.MODE_CONTRAST, mConstractValue.intValue());
-                                }
-                                if (mBrightnessValue != null) {
-                                    mCameraHelper.setModelValue(UVCCameraHelper.MODE_BRIGHTNESS, mBrightnessValue.intValue());
-                                }
 
-                            }
                         } else {
                             Log.d(TAG, "Current data: null");
                         }
@@ -1151,7 +698,8 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 
 
     }
-    private void flashOn(Boolean  isFlash) {
+
+    private void flashOn(Boolean isFlash) {
         isFlashOn = isFlash;
 
         if (flashLight.hasFlashLightFeature()) {
@@ -1162,11 +710,12 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             }
         }
     }
+
     private void vibrateShort(Boolean vibrateShort) {
         if (vibrateShort == true) {
 //            pushVideo();
 
-            Vibrator vibrator = (Vibrator)(getSystemService(Context.VIBRATOR_SERVICE));
+            Vibrator vibrator = (Vibrator) (getSystemService(Context.VIBRATOR_SERVICE));
             if (Build.VERSION.SDK_INT >= 26) {
                 vibrator.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE));
             } else {
@@ -1174,12 +723,13 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             }
         }
     }
+
     private void updateBrightness(int brighness, int contract) {
 
 
         String resolution = ((MyApplication) this.getApplication()).getGlobalSettings().getVideoEncodingDimension();
 
-                Map<String, Object> city = new HashMap<>();
+        Map<String, Object> city = new HashMap<>();
         city.put("vibrateShort", false);
         city.put("vibrateLong", false);
         city.put("vibrateShort2", false);
@@ -1204,6 +754,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                     }
                 });
     }
+
     private void vibrateLong(Boolean vibrateLong) {
         if (vibrateLong == true) {
             vibrateShort(true);
@@ -1218,6 +769,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             }, 1000);
         }
     }
+
     private void vibrateLong3(Boolean vibrateLong) {
         if (vibrateLong == true) {
             vibrateLong(true);
@@ -1232,6 +784,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             }, 2000);
         }
     }
+
     private void vibrateLong4(Boolean vibrateLong) {
         if (vibrateLong == true) {
             vibrateLong3(true);
@@ -1246,136 +799,24 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             }, 3000);
         }
     }
+
     private void showShortMsg(String msg) {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
 
-    @Override
-    public USBMonitor getUSBMonitor() {
-        return mCameraHelper.getUSBMonitor();
-    }
 
-    @Override
-    public void onDialogResult(boolean canceled) {
-
-    }
-
-    public boolean isCameraOpened() {
-        return mCameraHelper.isCameraOpened();
-    }
-
-    @Override
-    public void onSurfaceCreated(CameraViewInterface view, Surface surface) {
-        if (!isPreview && mCameraHelper.isCameraOpened()) {
-            mCameraHelper.startPreview(mUVCCameraView);
-            isPreview = true;
-        }
-    }
-
-    @Override
-    public void onSurfaceChanged(CameraViewInterface view, Surface surface, int width, int height) {
-
-    }
-
-    @Override
-    public void onSurfaceDestroy(CameraViewInterface view, Surface surface) {
-        if (isPreview && mCameraHelper.isCameraOpened()) {
-            mCameraHelper.stopPreview();
-            isPreview = false;
-        }
-    }
 
 
     private void joinChannel() {
-      //  ENGINE.setDefaultAudioRoutetoSpeakerphone(false);
-        ENGINE.muteAllRemoteVideoStreams(true);
-        ENGINE.muteAllRemoteAudioStreams(true);
-//        ENGINE.disableAudio();
-//        ENGINE.disableAudio();
-        ENGINE.enableAudio();
-        ENGINE.setChannelProfile(Constants.CHANNEL_PROFILE_COMMUNICATION);
-//        ENGINE.setAudioProfile(Constants.CHANNEL_PROFILE_LIVE_BROADCASTING,0);
-//        addLocalPreview();
 
-        ENGINE.enableVideo();
-        ENGINE.enableLocalVideo(true);
-        ENGINE.enableLocalAudio(true);
-        ENGINE.setVideoEncoderConfiguration(new VideoEncoderConfiguration(
-                ((MyApplication) this.getApplication()).getGlobalSettings().getVideoEncodingDimensionObject(),
-                VideoEncoderConfiguration.FRAME_RATE.valueOf(((MyApplication) this.getApplication()).getGlobalSettings().getVideoEncodingFrameRate()),
-                DEFAULT_MIN_BITRATE,
-                VideoEncoderConfiguration.ORIENTATION_MODE.valueOf(((MyApplication) this.getApplication()).getGlobalSettings().getVideoEncodingOrientation())
-        ));
-        /**Set up to play remote sound with receiver*/
-        ENGINE.setEnableSpeakerphone(false);
-        ENGINE.setDefaultAudioRoutetoSpeakerphone(false);
-        ENGINE.adjustRecordingSignalVolume(10);
-
-
-//        ENGINE.setVideoSource(new AgoraDefaultSource());
-//        engine.setVideoSource(new AgoraDefaultSource());
-
-        String accessToken = mToken;
-//        accessToken = "007eJxSYPjj8NPpxblaqwxRVdvSov1xR7MNr31YqrRy5ZPIFqGIg04KDKYGhskWpmkmSRYmxiamBgaJlkkmiWYWqRapiSlGZgZJtz3E0gT4GBh4Cp6yMjIwMrAwMDKA+ExgkhlMsoBJDobE5OT80rwSQwQLEAAA///eayL3";
-        if (TextUtils.equals(accessToken, "") || TextUtils.equals(accessToken, "<#YOUR ACCESS TOKEN#>")) {
-            accessToken = null;
-        }
-        ChannelMediaOptions option = new ChannelMediaOptions();
-         option.autoSubscribeAudio = true;
-         option.autoSubscribeVideo = true;
-        int res = ENGINE.joinChannel(accessToken, mChannel, "Extra Optional Data", 0, option);
-        if (res != 0) {
-            showAlert(RtcEngine.getErrorDescription(Math.abs(res)));
-            return;
-        }
 
     }
 
     protected void showAlert(String message) {
-//        Context context = getApplicationContext();
-//        if (context == null) {
-//            return;
-//        }
-//
-//        new AlertDialog.Builder(context).setTitle("Tips").setMessage(message)
-//                .setPositiveButton("OK", (dialog, which) -> dialog.dismiss())
-//                .show();
-    }
-
-    @Override
-    public void onSurfaceTextureAvailable(SurfaceTexture surfaceTexture, int width, int height) {
-        Log.e("Linh","onSurfaceTextureAvailable");
-        mSurfaceWidth = width;
-        mSurfaceHeight = height;
-        mEglCore = new EglCore();
-        mDummySurface = mEglCore.createOffscreenSurface(1, 1);
-        mEglCore.makeCurrent(mDummySurface);
-        mPreviewTexture = GlUtil.createTextureObject(GLES11Ext.GL_TEXTURE_EXTERNAL_OES);
-        mPreviewSurfaceTexture = new SurfaceTexture(mPreviewTexture);
-        mPreviewSurfaceTexture.setOnFrameAvailableListener(this);
-        mDrawSurface = mEglCore.createWindowSurface(surfaceTexture);
-        mProgram = new ProgramTextureOES();
-    }
-
-    @Override
-    public void onSurfaceTextureSizeChanged(SurfaceTexture surfaceTexture, int i, int i1) {
 
     }
 
-    @Override
-    public boolean onSurfaceTextureDestroyed(SurfaceTexture surfaceTexture) {
-        return false;
-    }
 
-    @Override
-    public void onSurfaceTextureUpdated(SurfaceTexture surfaceTexture) {
-
-    }
-
-    @Override
-    public void onFrameAvailable(SurfaceTexture surfaceTexture) {
-
-    }
 
     private final IRtcEngineEventHandler iRtcEngineEventHandler = new IRtcEngineEventHandler() {
         @Override
@@ -1396,13 +837,13 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             if (err == 18) {
                 return;
             }
-            if (err == 101 || err == 109 || err == 110){
+            if (err == 101 || err == 109 || err == 110) {
                 forceLogout();
                 return;
             }
             if (retryCount < 3) {
-                retryCount ++ ;
-                ENGINE.leaveChannel();
+                retryCount++;
+//                ENGINE.leaveChannel();
                 joinChannel();
             } else {
                 startActivity(Intent.makeRestartActivityTask(getIntent().getComponent()));
@@ -1436,32 +877,8 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
                 }
             });
             listenerRegistration.remove();
-            Log.e("Linh","onJoinChannelSuccess: createdTime" +  createdTime);
-            /*
+            Log.e("Linh", "onJoinChannelSuccess: createdTime" + createdTime);
 
-            db.collection("users").document(userName).update("token",mToken)
-                    .addOnSuccessListener(new OnSuccessListener<Void>() {
-                        @Override
-                        public void onSuccess(Void unused) {
-
-                        }
-                    });
-            /*
-            if (createdTime == 0) {
-                Log.e("Linh","onJoinChannelSuccess: createdTime2" +  createdTime);
-
-                createdTime = Calendar.getInstance().getTimeInMillis();
-
-                db.collection("users").document(userName).update("createdTime", createdTime)
-                        .addOnSuccessListener(new OnSuccessListener<Void>() {
-                            @Override
-                            public void onSuccess(Void unused) {
-
-                            }
-                        });
-            }
-
-             */
 
             if (mChannelLocal == null || mChannelLocal.isEmpty()) {
                 db.collection("users").document(userName).update("channel", channel)
@@ -1478,14 +895,14 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
         @Override
         public void onRemoteAudioStateChanged(int uid, int state, int reason, int elapsed) {
             super.onRemoteAudioStateChanged(uid, state, reason, elapsed);
-            Log.i(TAG, "onRemoteAudioStateChanged->" + reason  + "state: " +state);
-            ENGINE.setupRemoteVideo(new VideoCanvas(remoteSurfaceView, RENDER_MODE_FIT, remoteUid));
+            Log.i(TAG, "onRemoteAudioStateChanged->" + reason + "state: " + state);
+//            ENGINE.setupRemoteVideo(new VideoCanvas(remoteSurfaceView, RENDER_MODE_FIT, remoteUid));
         }
 
         @Override
         public void onRemoteVideoStateChanged(int uid, int state, int reason, int elapsed) {
             Log.i(TAG, "onRemoteVideoStateChanged->" + uid);
-            super.onRemoteVideoStateChanged(uid, state, reason, elapsed);
+//            super.onRemoteVideoStateChanged(uid, state, reason, elapsed);
         }
 
         /**Occurs when a remote user (Communication)/host (Live Broadcast) joins the channel.
@@ -1540,76 +957,24 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
     }
 
     public void switchCamera() {
-//        int mode = mMode.getSelectedItemPosition();
-//        if (mode != 2) return;
-
-//        setUsbCamera();
-
-        switch (mCameraType) {
-            case CAMERA_FRONT:
-                setUpDeviceCamera();
-
-                ENGINE.setCameraCapturerConfiguration(new CameraCapturerConfiguration
-                        (CameraCapturerConfiguration.CD_640x480, CameraCapturerConfiguration.CAMERA_DIRECTION.CAMERA_FRONT));
-                mPreviousType = CAMERA_FRONT;
-                break;
-            case CAMERA_BACK:
-                setUpDeviceCamera();
-                ENGINE.setCameraCapturerConfiguration(new CameraCapturerConfiguration
-                        (CameraCapturerConfiguration.CD_640x480, CameraCapturerConfiguration.CAMERA_DIRECTION.CAMERA_REAR));
-                mPreviousType = CAMERA_BACK;
-                break;
-            case CAMERA_USB:
-                setUsbCamera();
-                break;
-        }
 
     }
 
     private void setUpDeviceCamera() {
 
-        fl_local.setVisibility(View.VISIBLE);
-        mUsbCameraView.setVisibility(View.GONE);
-        if (mCameraType != mPreviousType) {
-            ENGINE.switchCamera();
-        }
-        AgoraDefaultSource source = new AgoraDefaultSource();
-        ENGINE.setVideoSource(source);
-        addLocalPreview();
 
     }
 
     private void setUsbCamera() {
-//        initResolution();
-        fl_local.setVisibility(View.GONE);
-        mUsbCameraView.setVisibility(View.VISIBLE);
-        mSource = new AgoraVideoSource();
-        mRender = new AgoraVideoRender(0, true);
-        ENGINE.setLocalVideoRenderer(mRender);
-        ENGINE.setVideoSource(mSource);
+//
     }
 
     public void stop(View view) {
-        ENGINE.leaveChannel();
-        this.finish();
+
     }
 
     private void setRemotePreview() {
-        remoteSurfaceView = RtcEngine.CreateRendererView(this);
-        remoteSurfaceView.setZOrderMediaOverlay(true);
-        if (fl_local.getChildCount() > 0) {
-            fl_local.removeAllViews();
-        }
-        fl_local.addView(remoteSurfaceView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-        if (remoteUid != 0) {
-            ENGINE.setupRemoteVideo(new VideoCanvas(remoteSurfaceView, RENDER_MODE_FIT, remoteUid));
-//            AgoraMediaPlayerKit agoraMediaPlayerKit = new AgoraMediaPlayerKit(this);
-//            RtcChannelPublishHelper rtcChannelPublishHelper = RtcChannelPublishHelper.getInstance();
-////
-//            rtcChannelPublishHelper.attachPlayerToRtc(agoraMediaPlayerKit,ENGINE);
 
-        }
     }
 
 
@@ -1619,30 +984,7 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
 //        return true;
 //    }
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        switch (item.getItemId()) {
-            case R.id.menu_front:
-                mCameraType = CAMERA_FRONT;
-                switchCamera();
-                break;
-            case R.id.menu_back:
-                mCameraType = CAMERA_BACK;
-                switchCamera();
-                break;
-//            case R.id.menu_usb:
-//                mCameraType = CAMERA_USB;
-//                switchCamera();
-//                break;
-//            case R.id.menu_hide:
-//                hideAllView();
-//                break;
-//            case R.id.menu_info:
-//                openInformationPopup();
-//                break;
-        }
-        return true;
-    }
+
 
     private void bindVideoService() {
         unbindVideoService();
@@ -1658,17 +1000,17 @@ public class StreamActivity extends AppCompatActivity implements CameraDialog.Ca
             mServiceConnection = null;
         }
     }
-    public boolean checkServiceRunning(Class<?> serviceClass){
+
+    public boolean checkServiceRunning(Class<?> serviceClass) {
         ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
-        for (ActivityManager.RunningServiceInfo service : manager.getRunningServices(Integer.MAX_VALUE))
-        {
-            if (serviceClass.getName().equals(service.service.getClassName()))
-            {
+        for (ActivityManager.RunningServiceInfo service : manager.getRunningServices(Integer.MAX_VALUE)) {
+            if (serviceClass.getName().equals(service.service.getClassName())) {
                 return true;
             }
         }
         return false;
     }
+
     private class VideoInputServiceConnection implements ServiceConnection {
         @Override
         public void onServiceConnected(ComponentName componentName, IBinder iBinder) {

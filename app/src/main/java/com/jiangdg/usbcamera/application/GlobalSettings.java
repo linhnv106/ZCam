@@ -22,9 +22,9 @@ public class GlobalSettings {
 
     public String getVideoEncodingDimension() {
         if(videoEncodingDimension == null)
-            return "VD_640x480";
+            return "VD_960x720";
         else
-            return videoEncodingDimension;
+            return "VD_960x720";
     }
 
     public VideoEncoderConfiguration.VideoDimensions getVideoEncodingDimensionObject() {

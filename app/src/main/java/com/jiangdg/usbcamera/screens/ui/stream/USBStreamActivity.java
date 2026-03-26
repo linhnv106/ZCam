@@ -177,7 +177,7 @@ public class USBStreamActivity extends AppCompatActivity implements CameraDialog
     private AgoraVideoRender mRender;
     protected Handler handler;
     private Boolean mIsHost = true;
-    private int mCameraType = CAMERA_BACK;
+    private int mCameraType = CAMERA_USB;
     private SurfaceView surfaceView;
     private Size supportSize;
     private UsbDevice mDevice;
@@ -1104,7 +1104,7 @@ public class USBStreamActivity extends AppCompatActivity implements CameraDialog
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.main_toobar, menu);
+//        getMenuInflater().inflate(R.menu.main_toobar, menu);
         return true;
     }
 

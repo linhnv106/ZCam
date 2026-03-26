@@ -916,7 +916,7 @@ public class ViewStreamActivity extends AppCompatActivity implements CameraDialo
     }
 
     private void updateBrightness(int brighness) {
-        changeFilter();
+        //changeFilter();
         db.collection("streams").document(userName)
                 .update("brightness", brighness)
                 .addOnSuccessListener(new OnSuccessListener<Void>() {
@@ -932,7 +932,7 @@ public class ViewStreamActivity extends AppCompatActivity implements CameraDialo
                 });
     }
     private void updateContract(int contract) {
-        changeFilter();
+       // changeFilter();
         db.collection("streams").document(userName)
                 .update("constract", contract)
                 .addOnSuccessListener(new OnSuccessListener<Void>() {

@@ -7,6 +7,25 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:808743013217:android:72b97b92ec03e54019d320",
+        "android_client_info": {
+          "package_name": "com.mkapp.espcam"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBZS6Zy0xFy_NYCbi0SRVGoLQf8UOzTAyY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:808743013217:android:0aa0b2d83536a49e19d320",
         "android_client_info": {
           "package_name": "com.mkapp.zcam"

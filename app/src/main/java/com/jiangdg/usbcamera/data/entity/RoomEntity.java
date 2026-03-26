@@ -37,4 +37,11 @@ public class RoomEntity {
     public void setAppID(String appID) {
         this.appID = appID;
     }
+
+    public RoomEntity(String channelID, String name, String token, String appID) {
+        this.channelID = channelID;
+        this.name = name;
+        this.token = token;
+        this.appID = appID;
+    }
 }

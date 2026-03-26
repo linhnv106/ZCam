@@ -1160,9 +1160,9 @@ public class USBCameraActivity extends AppCompatActivity implements CameraDialog
     private void changeFilter() {
 
         // Example: Increase Brightness and Contrast
-        float brightness = (float) ((mSeekBrightness.getProgress() - 50 ) * 5.1); // Range: -255 to 255
+        float brightness = (float) ((mSeekBrightness.getProgress() - 50 ) * 2.1); // Range: -255 to 255
 
-        float contrast = (float) (mSeekContrast.getProgress() + 10) * 0.1f;   // Range: 0.0 to 10.0 (1.0 is default)
+        float contrast = (float) (mSeekContrast.getProgress() + 10) * 0.05f;   // Range: 0.0 to 10.0 (1.0 is default)
 
 
         ColorFilter filter = setContrastAndBrightness(contrast,brightness);

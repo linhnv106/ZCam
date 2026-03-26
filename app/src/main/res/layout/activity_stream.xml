@@ -60,7 +60,7 @@
                 android:layout_height="24dp"
                 android:layout_gravity="right"
                 android:layout_margin="16dp"
-                android:background="@drawable/baseline_logout_24"
+                android:background="@drawable/logout"
                 />
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -76,6 +76,7 @@
                     android:layout_gravity="center_horizontal"
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="8dp"
+                    android:visibility="gone"
                     />
             </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
@@ -113,12 +114,13 @@
                 android:layout_width="60dp"
                 android:layout_height="30dp"
                 android:layout_alignParentTop="true"
-                android:layout_alignParentRight="true"
+                android:layout_centerHorizontal="true"
                 android:layout_margin="16dp"
-                android:background="@color/GREEN"
+                android:background="@color/TRANSPARENT"
                 android:text="Online"
-                android:textColor="@color/WHITE"
-                android:textAllCaps="true"
+                android:textColor="@color/colorPrimary"
+                android:textAllCaps="false"
+                android:textStyle="bold"
                 android:visibility="visible"
                 />
         </RelativeLayout>
@@ -140,7 +142,7 @@
                 android:text=""
                 android:textColor="@color/colorWhite"
                 android:background="@drawable/hide_app"
-                android:backgroundTint="@color/WHITE"
+                android:backgroundTint="@color/colorAccent"
                  />
         </RelativeLayout>
 

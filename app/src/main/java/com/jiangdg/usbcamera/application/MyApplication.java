@@ -4,6 +4,8 @@ import android.app.Application;
 
 import com.google.firebase.FirebaseApp;
 import com.jiangdg.usbcamera.UVCCameraHelper;
+import com.jiangdg.usbcamera.data.entity.ChannelEntity;
+import com.jiangdg.usbcamera.data.entity.RoomEntity;
 import com.jiangdg.usbcamera.utils.CrashHandler;
 
 /**application class
@@ -17,6 +19,8 @@ public class MyApplication extends Application {
     public static final String DIRECTORY_NAME = "USBCamera";
     private GlobalSettings globalSettings;
 
+
+    public RoomEntity channel = new RoomEntity("","","","");
     @Override
     public void onCreate() {
         super.onCreate();
@@ -31,4 +35,6 @@ public class MyApplication extends Application {
         }
         return globalSettings;
     }
+
+
 }

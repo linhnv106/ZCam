@@ -37,4 +37,11 @@ public class ChannelEntity {
     public void setAppId(String appId) {
         this.appId = appId;
     }
+
+    public ChannelEntity(String channelID, String name, String token, String appId) {
+        this.channelID = channelID;
+        this.name = name;
+        this.token = token;
+        this.appId = appId;
+    }
 }

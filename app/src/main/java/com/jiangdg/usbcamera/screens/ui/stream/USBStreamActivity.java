@@ -21,6 +21,11 @@ import android.graphics.SurfaceTexture;
 import android.hardware.Camera;
 import android.hardware.usb.UsbDevice;
 import android.media.projection.MediaProjectionManager;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.opengl.EGLSurface;
 import android.opengl.GLES11Ext;
 import android.os.BatteryManager;
@@ -177,7 +182,7 @@ public class USBStreamActivity extends AppCompatActivity implements CameraDialog
     private AgoraVideoRender mRender;
     protected Handler handler;
     private Boolean mIsHost = true;
-    private int mCameraType = CAMERA_USB;
+    private int mCameraType = CAMERA_BACK;
     private SurfaceView surfaceView;
     private Size supportSize;
     private UsbDevice mDevice;
@@ -206,8 +211,10 @@ public class USBStreamActivity extends AppCompatActivity implements CameraDialog
 
     RoomEntity channel;
 
-    private int FRAME_FORMAT = UVCCamera.FRAME_FORMAT_YUYV;
-
+    private int FRAME_FORMAT = UVCCamera.FRAME_FORMAT_MJPEG;
+    ConnectivityManager connectivityManager;
+    ConnectivityManager.NetworkCallback networkCallback;
+    Boolean isConnectionLost = false;
     private BroadcastReceiver mBatInfoReceiver = new BroadcastReceiver(){
         @Override
         public void onReceive(Context ctxt, Intent intent) {
@@ -236,10 +243,36 @@ public class USBStreamActivity extends AppCompatActivity implements CameraDialog
         setContentView(R.layout.activity_stream);
         ButterKnife.bind(this);
         userName = UserPreference.getUserName(this);
-//        FRAME_FORMAT = UserPreference.getUserCameraMode(this);
+        FRAME_FORMAT = UserPreference.getUserCameraMode(this);
         String mode = UserPreference.getUserMode(this);
+        connectivityManager = getSystemService(ConnectivityManager.class);
+        networkCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(Network network) {
+                Log.e(TAG, "The default network is now: " + network);
+            }
 
+            @Override
+            public void onLost(Network network) {
+                Log.e(TAG, "The application no longer has a default network. The last default network was " + network);
+            }
 
+            @Override
+            public void onCapabilitiesChanged(Network network, NetworkCapabilities networkCapabilities) {
+                Log.e(TAG, "The default network changed capabilities: " + networkCapabilities);
+                Boolean isWifi = networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+                Boolean isCellular = networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
+                if (isWifi != isCellular && isConnectionLost ) {
+                    connect();
+                }
+
+            }
+
+            @Override
+            public void onLinkPropertiesChanged(Network network, LinkProperties linkProperties) {
+                Log.e(TAG, "The default network changed link properties: " + linkProperties);
+            }
+        };
 
         channel = ((MyApplication)this.getApplication()).channel;
         Log.e(TAG, " => " + channel + " mode: " + mode);
@@ -364,6 +397,8 @@ public class USBStreamActivity extends AppCompatActivity implements CameraDialog
                             public void onClick(DialogInterface dialog, int whichButton) {
                                 ENGINE.leaveChannel();
                                 createdTime = 0L;
+                                UserPreference.setUserCameraMode(USBStreamActivity.this, -1);
+                                UserPreference.setUserMode(USBStreamActivity.this, "");
 
                                 UserPreference.setUserToken(USBStreamActivity.this,"");
                                 UserPreference.setUserPassword(USBStreamActivity.this,userName,"");
@@ -593,6 +628,15 @@ public class USBStreamActivity extends AppCompatActivity implements CameraDialog
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        if (networkCallback != null && connectivityManager != null){
+            connectivityManager.unregisterNetworkCallback(networkCallback);
+        }
+    }
+
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         if (wakeLock != null)
@@ -600,6 +644,7 @@ public class USBStreamActivity extends AppCompatActivity implements CameraDialog
 
 //        if (ENGINE != null) {
         RtcEngine.destroy();
+
 //        }
         FileUtils.releaseFile();
         if (listenerRegistration != null) {
@@ -637,6 +682,15 @@ public class USBStreamActivity extends AppCompatActivity implements CameraDialog
     @Override
     protected void onResume() {
         super.onResume();
+        if (networkCallback != null && connectivityManager != null) {
+            NetworkRequest request = new NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build();
+
+            connectivityManager.registerNetworkCallback(request, networkCallback);
+        }
+
         if (checkServiceRunning(ExternalVideoInputService.class)){
             pushVideo();
         } else {
@@ -971,7 +1025,7 @@ public class USBStreamActivity extends AppCompatActivity implements CameraDialog
         public void onJoinChannelSuccess(String channel, int uid, int elapsed) {
             Log.i(TAG, String.format("onJoinChannelSuccess channel %s uid %d", channel, uid));
             retryCount = 0;
-
+            isConnectionLost = false;
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
@@ -1010,6 +1064,18 @@ public class USBStreamActivity extends AppCompatActivity implements CameraDialog
         public void onUserOffline(int uid, int reason) {
             Log.i(TAG, String.format("user %d offline! reason:%d", uid, reason));
 
+        }
+
+        @Override
+        public void onConnectionStateChanged(int state, int reason) {
+            super.onConnectionStateChanged(state, reason);
+        }
+
+        @Override
+        public void onConnectionLost() {
+            super.onConnectionLost();
+            isConnectionLost = true;
+            Log.e(TAG,"onConnectionLost");
         }
     };
 
@@ -1104,7 +1170,7 @@ public class USBStreamActivity extends AppCompatActivity implements CameraDialog
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-//        getMenuInflater().inflate(R.menu.main_toobar, menu);
+      //  getMenuInflater().inflate(R.menu.main_toobar, menu);
         return true;
     }
 

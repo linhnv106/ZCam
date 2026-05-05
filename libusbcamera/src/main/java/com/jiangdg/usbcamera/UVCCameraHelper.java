@@ -187,6 +187,32 @@ public class UVCCameraHelper {
             }
         }).start();
     }
+    public void updateFrameFormat(int frameFormat) {
+       mFrameFormat = frameFormat;
+//        if (mCameraHandler != null) {
+//            mCameraHandler.release();
+//            mCameraHandler = null;
+//        }
+        //mCamView.setAspectRatio(previewWidth / (float)previewHeight);
+        mCameraHandler = UVCCameraHandler.createHandler(mActivity,mCamView, 2,
+                previewWidth, previewHeight, mFrameFormat);
+        closeCamera();
+        openCamera(mCtrlBlock);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                // wait for camera created
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException e) {
+                    e.printStackTrace();
+                }
+               // stopPreview();
+                // start previewing
+                startPreview(mCamView);
+            }
+        }).start();
+    }
 
     public void registerUSB() {
         if (mUSBMonitor != null) {

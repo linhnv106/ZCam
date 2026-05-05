@@ -41,6 +41,8 @@ import com.jiangdg.usbcamera.data.network.RetrofitClient;
 import com.jiangdg.usbcamera.screens.ui.stream.USBStreamActivity;
 import com.jiangdg.usbcamera.screens.ui.stream.ViewStreamActivity;
 import com.jiangdg.usbcamera.utils.Alert;
+import com.jiangdg.usbcamera.view.CameraConfirmationDialogFragment;
+import com.jiangdg.usbcamera.view.CameraConfirmationDialogFragmentCallBack;
 import com.jiangdg.usbcamera.view.LoginActivity;
 import com.jiangdg.usbcamera.view.SplashActivity;
 import com.jiangdg.usbcamera.view.StreamActivity;
@@ -83,6 +85,7 @@ public class USBLoginActivity extends AppCompatActivity {
     String appId = "";
     String appCertificate = "";
     String chanel = "";
+    int cameraFormat = -1;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -93,12 +96,30 @@ public class USBLoginActivity extends AppCompatActivity {
 
 
         db = FirebaseFirestore.getInstance();
-
+        cameraFormat = UserPreference.getUserCameraMode(this);
         streamCheckBox.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                 if (isChecked){
                     viewerCheckBox.setChecked(false);
+                    if (cameraFormat == -1) {
+
+                        CameraConfirmationDialogFragment cameraConfirmationDialogFragment = new CameraConfirmationDialogFragment();
+                        cameraConfirmationDialogFragment.callback = new CameraConfirmationDialogFragmentCallBack() {
+                            @Override
+                            public void onSelectedFormat(int i) {
+                                cameraFormat = i;
+                                UserPreference.setUserCameraMode(USBLoginActivity.this, cameraFormat);
+
+                            }
+                        };
+                        cameraConfirmationDialogFragment.show(getSupportFragmentManager(), CameraConfirmationDialogFragment.TAG);
+
+                    }
+
+                } else {
+                    cameraFormat = -1;
+                    UserPreference.setUserCameraMode(USBLoginActivity.this, cameraFormat);
                 }
             }
         });
